@@ -718,6 +718,15 @@ const PatrimoniosContent: React.FC = () => {
                 <thead className="bg-gray-50 dark:bg-[#2a2a2a] border-b border-gray-200 dark:border-[#2d2d2d]">
                   <tr>
                     <th
+                      className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
+                      onClick={() => handleOrdenar('id')}
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        ID
+                        <OrdenacaoIcon campo="id" />
+                      </div>
+                    </th>
+                    <th
                       className="px-4 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
                       onClick={() => handleOrdenar('nome')}
                     >
@@ -771,6 +780,9 @@ const PatrimoniosContent: React.FC = () => {
                       key={patrimonio.id}
                       className="hover:bg-gray-50 dark:hover:bg-[#2a2a2a] transition-colors"
                     >
+                      <td className="px-4 py-3 text-sm text-center font-semibold text-gray-900 dark:text-gray-100">
+                        {patrimonio.id}
+                      </td>
                       <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
                         {patrimonio.nome}
                         {patrimonio.numero_serie && (
