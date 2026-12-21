@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -24,5 +25,14 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+  },
+  test: {
+    // jsdom: os testes usam localStorage, sessionStorage e window.location.
+    environment: "jsdom",
+    restoreMocks: true,
+    // Do Node 25 em diante o Node define um `localStorage` global que esconde
+    // o do jsdom; desligar o Web Storage do Node devolve o do jsdom (mesma
+    // correção do ChamadosHS).
+    execArgv: ["--no-experimental-webstorage"],
   },
 });

@@ -32,7 +32,8 @@ Comandos rodam **de dentro** da pasta da parte.
   `SECRET_KEY`. Não há `.env` local neste repo; nunca copiar o de produção.
 - testes da API: `cd backend && .venv/Scripts/python -m pytest` (`pip install -r
   requirements-dev.txt`; há `.venv` local). SQLite em memória, `tests/conftest.py` põe as
-  variáveis. O front ainda não tem testes.
+  variáveis.
+- testes do front: `cd frontend && npm test` (vitest + jsdom; `src/**/*.test.ts(x)`).
 
 ## Deploy
 
