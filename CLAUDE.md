@@ -24,7 +24,7 @@ interface e commit em **português do Brasil**.
 
 ## Rodar
 
-Comandos rodam **de dentro** da pasta da parte. Não há testes automatizados ainda.
+Comandos rodam **de dentro** da pasta da parte.
 
 - frontend: `cd frontend && npm ci && npm run dev` (5173) / `npm run build`.
   **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**: dev local
@@ -32,6 +32,9 @@ Comandos rodam **de dentro** da pasta da parte. Não há testes automatizados ai
 - backend: `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload`.
   O `Settings` (`app/core/config.py`) lê `.env` do diretório atual e exige `DATABASE_URL` e
   `SECRET_KEY`. Não há `.env` local neste repo; nunca copiar o de produção.
+- testes da API: `cd backend && .venv/Scripts/python -m pytest` (`pip install -r
+  requirements-dev.txt`; há `.venv` local). SQLite em memória, `tests/conftest.py` põe as
+  variáveis. O front ainda não tem testes.
 
 ## Deploy
 
@@ -55,19 +58,34 @@ aplicado à mão no console, antes do deploy da API. Migrations novas vão em
 `backend/migrations/` (como no ChamadosHS): aditivas, terminando com consultas que dizem se
 já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anterior.
 
-- Dado se altera pela API, em nome do Erick; banco direto só para estrutura.
-- A tabela `users` tem `username`, sem e-mail (até o login Microsoft).
+- Dado se altera pela API, em nome do Erick (helper `apis.py`, sistema `controlhs`);
+  banco direto só para estrutura. Migration se aplica no container `erick_controlhs-banco`
+  (`ssh hs-apps`) com `psql -v ON_ERROR_STOP=1 --single-transaction`.
+- `users.email`: anulável, único, minúsculo (CHECK). Só administrador grava e vê
+  (`GET /users/emails`); `/users`, `/users/{id}` e `/me` não mostram. Toda mudança vai ao
+  log como `alteracao_de_email`.
 
 ## Autenticação
 
 - **Senha:** `POST /login` (JSON) devolve JWT HS256 com `user_id`, `username`, `role`,
   `setor_id`. Rotas protegidas usam `Depends(get_current_user)` (`core/security.py`).
+- **Toda rota exige login.** A API **não sobe** se alguma ficar sem `get_current_user`
+  (trava no fim de `app/main.py`); pública de propósito vai em `ROTAS_PUBLICAS`. Os routers
+  de domínio põem o login em `APIRouter(dependencies=...)`; perfil com `exigir_perfil(...)`.
+  Criar e alterar outro usuário: só Administrador.
 - Perfis: Administrador (tudo, usuários, aprova baixa), Gestor (cadastra, aprova
   transferência), Colaborador (vê e pede transferência). No front, `/logs` só para
   administrador (`RequireAdmin`); quem protege de fato é a API.
-- **Microsoft (Entra ID):** em implantação (card #2985), copiado do ChamadosHS
-  (`~/github/ChamadosHS/docs/superpowers/specs/2026-12-14-login-microsoft-design.md`).
-  O registro do app no Entra ID e os segredos `MS_*` ficam com o Erick.
+- **Microsoft (Entra ID):** no ar desde 21/12/2026, copiado do ChamadosHS
+  (`~/github/ChamadosHS/docs/superpowers/specs/2026-12-14-login-microsoft-design.md`), sem
+  `/api/v1`: `/auth/sso/status`, `/auth/microsoft`, `/auth/microsoft/callback`,
+  `/auth/sso/exchange`. Acha o usuário por `users.email`; sem e-mail, só senha. Ticket de 60 s
+  em `sso_tickets` (só o hash). Desligado se faltar `MS_TENANT_ID`, `MS_CLIENT_ID`,
+  `MS_CLIENT_SECRET` (o **Valor** do segredo, não o ID), `MS_REDIRECT_URI` ou `FRONTEND_URL`.
+  O app do Entra e os segredos ficam com o Erick.
+- **Armadilha do front:** os contexts de dados carregam só com token e recarregam quando ele
+  muda. Não carregar sem token: o interceptador de `controlapi.ts` manda qualquer 401 fora de
+  `/login` e `/auth/callback` para o login, e isso já quebrou a volta da Microsoft.
 
 ## Regras do domínio
 
