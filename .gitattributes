@@ -1,0 +1,2 @@
+# Cada parte tem o próprio .gitattributes (backend/ e frontend/).
+* text=auto

@@ -1,0 +1,13 @@
+# Cada parte tem o próprio .gitignore (backend/ e frontend/). Aqui só a raiz.
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+.venv/
+.claude/settings.local.json
+.DS_Store
+.idea/
+.vscode/
