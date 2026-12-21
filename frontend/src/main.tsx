@@ -1,11 +1,11 @@
 // src/main.tsx
 
-import React, { useContext, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
-import { AuthContext, AuthProvider } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DashboardProvider } from './context/DashboardContext';
 import { TransferenciasProvider } from './context/TransferenciasContext';
@@ -16,13 +16,12 @@ import { LogsProvider } from './context/LogsContext';
 import { AnexosProvider } from './context/AnexosContext';
 import './styles/index.css'; // Importa o Tailwind e estilos globais
 
-// Os contexts de dados carregam tudo uma vez, ao montar. Como a API só responde
-// com login, eles são recriados quando o token muda: no login carregam com o
-// token novo, e no logout não sobra dado do usuário anterior.
+// Contexts de dados. Cada um carrega só quando há token, e de novo quando ele
+// muda (ver o useEffect de cada um). Não são recriados no login: recriar
+// desmontaria a página /auth/callback no meio da troca do ticket.
 function ProvedoresDeDados({ children }: { children: ReactNode }) {
-  const { token } = useContext(AuthContext);
   return (
-    <TransferenciasProvider key={token ?? 'sem-login'}>
+    <TransferenciasProvider>
       <PatrimoniosProvider>
         <AnexosProvider>
           <CadastrosProvider>

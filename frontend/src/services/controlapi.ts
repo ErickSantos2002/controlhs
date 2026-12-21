@@ -33,7 +33,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       // ✅ Só redireciona se NÃO estiver na página de login
       // E se NÃO for uma requisição de login
-      const isLoginPage = window.location.pathname === '/login';
+      // /auth/callback: a volta da Microsoft ainda não tem token; um 401 ali
+      // não pode jogar a pessoa para o login no meio da troca do ticket.
+      const isLoginPage = ['/login', '/auth/callback'].includes(window.location.pathname);
       const isLoginRequest = error.config?.url?.includes('/login');
 
       if (!isLoginPage && !isLoginRequest) {

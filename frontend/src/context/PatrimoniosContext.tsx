@@ -6,6 +6,7 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
+import { AuthContext } from './AuthContext';
 import {
   listPatrimonios,
   createPatrimonio as apiCreatePatrimonio,
@@ -178,9 +179,14 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   // Carrega dados iniciais
+  // Carrega só com login, e de novo quando o token muda (entrar, trocar de
+  // usuário). Sem token a API responde 401, e o interceptador mandaria para
+  // /login no meio da volta da Microsoft.
+  const { token } = useContext(AuthContext);
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (token) fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   // ========================================
   // FUNÇÕES CRUD

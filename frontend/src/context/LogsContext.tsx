@@ -17,6 +17,7 @@ import type {
   LogsContextData,
 } from '../types/logs.types';
 import logger from '../utils/logger';
+import { AuthContext } from './AuthContext';
 
 // ========================================
 // CONTEXT & PROVIDER
@@ -199,22 +200,26 @@ export const LogsProvider: React.FC<{ children: React.ReactNode }> = ({
   // EFEITO PARA CARREGAR LOGS INICIALMENTE
   // ========================================
 
+  // Só com login (ver o comentário nos outros contexts): sem token a API
+  // responde 401 e o interceptador mandaria para /login.
+  const { token } = useContext(AuthContext);
   useEffect(() => {
+    if (!token) return;
     const now = Date.now();
     const shouldRefresh = now - lastFetch > CACHE_EXPIRY_TIME;
 
     if (shouldRefresh || lastFetch === 0) {
       buscarLogs();
     }
-  }, [buscarLogs, lastFetch]);
+  }, [buscarLogs, lastFetch, token]);
 
   // ========================================
   // EFEITO PARA CARREGAR USUÁRIOS (UMA VEZ)
   // ========================================
 
   useEffect(() => {
-    carregarUsuarios();
-  }, [carregarUsuarios]);
+    if (token) carregarUsuarios();
+  }, [carregarUsuarios, token]);
 
   // ========================================
   // LOGS JÁ FILTRADOS PELO BACKEND (SERVER-SIDE)
