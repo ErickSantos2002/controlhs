@@ -1,11 +1,14 @@
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
-import { login as apiLogin, getMe } from '../services/controlapi'; // ✅ Mudança aqui
+import { login as apiLogin, getMe, trocarTicketSso } from '../services/controlapi';
+import { TICKET_INVALIDO } from '../lib/sso';
 
 type AuthContextType = {
   user: { id: number; username: string; role: string } | null;
   token: string | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  /** Login com Microsoft: troca o ticket da volta. `true` se entrou. */
+  entrarComTicket: (ticket: string) => Promise<boolean>;
   logout: () => void;
   error: string | null;
 };
@@ -51,51 +54,57 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(false);
   }, []);
 
-  // Função de login
-  const login = async (username: string, password: string) => {
+  // Um caminho só para entrar, por senha ou por ticket da Microsoft: muda só
+  // como o token é obtido e como o erro é dito. O resto (/me, localStorage,
+  // estado) é o mesmo, para as duas formas nunca divergirem.
+  const entrar = async (
+    obterToken: () => Promise<{ access_token: string }>,
+    traduzirErro: (err: any) => string,
+  ): Promise<boolean> => {
     setLoading(true);
     setError(null);
 
     try {
-      // ✅ Agora usa a função do controlapi que já salva o token
-      const loginData = await apiLogin(username, password);
-      const { access_token } = loginData;
-
+      const { access_token } = await obterToken(); // já grava o token
       setToken(access_token);
 
-      // ✅ Busca dados do usuário logado (o token já está configurado)
       const me = await getMe();
-
-      const { id, username: userNameFromAPI, role, setor_id } = me; // 🆕 pega setor_id
+      const { id, username: userNameFromAPI, role, setor_id } = me;
       const roleName = typeof role === 'string' ? role : role?.name || '';
 
-      // salva no localStorage
       localStorage.setItem('id', id.toString());
       localStorage.setItem('username', userNameFromAPI);
       localStorage.setItem('role', roleName);
-      localStorage.setItem('setor_id', setor_id?.toString() || ''); // 🆕 ADICIONAR ESTA LINHA
+      localStorage.setItem('setor_id', setor_id?.toString() || '');
 
-      // atualiza state
       setUser({ id, username: userNameFromAPI, role: roleName });
+      return true;
     } catch (err: any) {
-      // 🧠 Aqui tratamos os erros HTTP
-      if (err.response) {
-        if (err.response.status === 401) {
-          setError('Usuário ou senha incorretos.');
-        } else if (err.response.status >= 500) {
-          setError('Erro no servidor. Tente novamente mais tarde.');
-        } else {
-          setError(
-            'Erro ao realizar login. Verifique os dados e tente novamente.',
-          );
-        }
-      } else {
-        setError('Erro de conexão com o servidor.');
-      }
+      setError(traduzirErro(err));
+      return false;
     } finally {
       setLoading(false);
     }
   };
+
+  const login = async (username: string, password: string) => {
+    await entrar(
+      () => apiLogin(username, password),
+      (err) => {
+        if (!err.response) return 'Erro de conexão com o servidor.';
+        if (err.response.status === 401) return 'Usuário ou senha incorretos.';
+        if (err.response.status >= 500)
+          return 'Erro no servidor. Tente novamente mais tarde.';
+        return 'Erro ao realizar login. Verifique os dados e tente novamente.';
+      },
+    );
+  };
+
+  const entrarComTicket = (ticket: string) =>
+    entrar(
+      () => trocarTicketSso(ticket),
+      (err) => (err.response ? TICKET_INVALIDO : 'Erro de conexão com o servidor.'),
+    );
 
   // Função de logout
   const logout = () => {
@@ -111,7 +120,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, login, logout, error }}
+      value={{ user, token, loading, login, entrarComTicket, logout, error }}
     >
       {children}
     </AuthContext.Provider>

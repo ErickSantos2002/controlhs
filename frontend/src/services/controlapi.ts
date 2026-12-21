@@ -63,12 +63,39 @@ export async function register(
   username: string,
   password: string,
   role_name?: string,
+  email?: string | null,
 ) {
   const { data } = await api.post('/register', {
     username,
     password,
     role_name,
+    email: email || null,
   });
+  return data;
+}
+
+// ---- Login com Microsoft (ver lib/sso.ts) ----
+
+/** Troca o ticket da volta da Microsoft pelo token de sempre, e já o grava. */
+export async function trocarTicketSso(ticket: string) {
+  const { data } = await api.post('/auth/sso/exchange', { ticket });
+  setAuthToken(data.access_token);
+  return data;
+}
+
+/** Se o botão "Entrar com Microsoft" aparece. Qualquer falha = não aparece. */
+export async function ssoAtivo(): Promise<boolean> {
+  try {
+    const { data } = await api.get('/auth/sso/status');
+    return data?.ativo === true;
+  } catch {
+    return false;
+  }
+}
+
+/** E-mails cadastrados (só administrador): [{ user_id, email }]. */
+export async function listarEmailsUsuarios(): Promise<{ user_id: number; email: string }[]> {
+  const { data } = await api.get('/users/emails');
   return data;
 }
 

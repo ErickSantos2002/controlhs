@@ -1,8 +1,18 @@
 # app/api/auth.py
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import logging
+import secrets
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate, UserAdminOut, EmailDeUsuario
+from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate, UserAdminOut, EmailDeUsuario, normalizar_email
+from app.schemas.auth import TicketRequest, SsoStatus
+from app.core import microsoft
+from app.core.config import settings
+from app.services import sso_ticket_service
 from app.utils.logs import registrar_log
 from app.models.user import User
 from app.models.role import Role
@@ -13,6 +23,30 @@ from sqlalchemy import func
 from app.core.security import get_current_user, exigir_perfil
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _emitir_token(user: User) -> dict:
+    """
+    A resposta de login, igual para toda forma de entrar: senha e Microsoft.
+    Uma cópia só: o que muda o token muda nas duas.
+    """
+    access_token = create_access_token(
+        data={
+            "sub": user.username,
+            "user_id": user.id,
+            "role": user.role.name,
+            "setor_id": user.setor_id,
+        }
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": user.role.name,
+        "username": user.username,
+        "user_id": user.id,
+        "setor_id": user.setor_id,
+    }
 
 
 def _garantir_email_livre(db: Session, email, ignorar_id=None) -> None:
@@ -105,24 +139,7 @@ def login(user_in: UserLogin, db: Session = Depends(get_db)):
             detail="Incorrect username or password"
         )
 
-    # 🆕 Incluir setor_id no token
-    access_token = create_access_token(
-        data={
-            "sub": user.username, 
-            "user_id": user.id, 
-            "role": user.role.name,
-            "setor_id": user.setor_id  # 🆕 NOVO CAMPO
-        }
-    )
-
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "role": user.role.name,
-        "username": user.username,
-        "user_id": user.id,
-        "setor_id": user.setor_id  # 🆕 NOVO CAMPO
-    }
+    return _emitir_token(user)
 
 
 @router.get("/users/", response_model=list[UserOut])
@@ -246,3 +263,130 @@ def read_me(current_user: User = Depends(get_current_user)):
     🆕 Agora retorna também o setor do usuário.
     """
     return current_user
+
+
+# ---------------------------------------------------------- login com Microsoft
+#
+# Copiado do ChamadosHS (card #2985). Quem não tem usuário com o e-mail da
+# conta Microsoft não entra: não há cadastro automático. O e-mail é gravado
+# pelo administrador (PUT /users/{id}).
+
+COOKIE_STATE = "sso_state"
+CAMINHO_COOKIE = "/auth/microsoft"  # cobre /auth/microsoft/callback
+TICKET_INVALIDO = "Link de acesso inválido ou expirado."
+
+
+def _para_o_front(caminho: str) -> RedirectResponse:
+    if not settings.FRONTEND_URL:
+        # Sem FRONTEND_URL não há para onde mandar a pessoa.
+        raise HTTPException(status_code=404, detail="Login com Microsoft não configurado.")
+    return RedirectResponse(settings.FRONTEND_URL.rstrip("/") + caminho, status_code=302)
+
+
+def _erro_sso(codigo: str) -> RedirectResponse:
+    return _para_o_front(f"/login?erro_sso={codigo}")
+
+
+@router.get("/auth/sso/status", response_model=SsoStatus)
+def sso_status():
+    """Se o login com Microsoft está configurado. Público: a tela de login pergunta."""
+    return SsoStatus(ativo=settings.sso_ativo)
+
+
+@router.get("/auth/microsoft")
+def iniciar_login_microsoft():
+    """O botão "Entrar com Microsoft" navega para cá; daqui, para a Microsoft."""
+    if not settings.sso_ativo:
+        return _erro_sso("sso_desligado")
+    state = secrets.token_urlsafe(32)
+    resposta = RedirectResponse(microsoft.url_de_autorizacao(state), status_code=302)
+    # O state no cookie impede login CSRF: sem ele, alguém com conta mandaria
+    # um link que faz outra pessoa entrar na conta DELE.
+    resposta.set_cookie(
+        COOKIE_STATE, state, max_age=600, path=CAMINHO_COOKIE,
+        secure=True, httponly=True, samesite="lax",
+    )
+    return resposta
+
+
+def _resultado_do_callback(
+    request: Request,
+    code: Optional[str],
+    state: Optional[str],
+    error: Optional[str],
+    db: Session,
+) -> RedirectResponse:
+    if not settings.sso_ativo:
+        return _erro_sso("sso_desligado")
+
+    guardado = request.cookies.get(COOKIE_STATE) or ""
+    # compare_digest sobre bytes: sobre str ele levanta TypeError com acento,
+    # e o state vem da query string.
+    if not state or not guardado or not secrets.compare_digest(state.encode(), guardado.encode()):
+        return _erro_sso("state_invalido")
+
+    if error == "access_denied":
+        return _erro_sso("cancelado")
+    if error:
+        logger.warning("login com Microsoft: a Microsoft devolveu error=%r", error)
+        return _erro_sso("falha_microsoft")
+    if not code:
+        return _erro_sso("falha_microsoft")
+
+    try:
+        email_cru = microsoft.email_do_usuario(microsoft.trocar_code_por_token(code))
+    except microsoft.ErroMicrosoft as erro:
+        logger.warning("login com Microsoft falhou: %s", erro)
+        return _erro_sso("falha_microsoft")
+
+    try:
+        email = normalizar_email(email_cru)
+    except ValueError:
+        email = None
+    user = db.query(User).filter(User.email == email).first() if email else None
+    if user is None:
+        logger.warning("login com Microsoft sem usuário no ControlHS: %r", email_cru)
+        return _erro_sso("usuario_nao_encontrado")
+
+    try:
+        ticket = sso_ticket_service.emitir(db, user.id)
+    except SQLAlchemyError as erro:
+        # Ex.: API no ar antes da migration. Volta ao login em vez de 500.
+        db.rollback()
+        logger.error("login com Microsoft: falha ao gravar o ticket (%s)", type(erro).__name__)
+        return _erro_sso("falha_microsoft")
+    logger.info("login com Microsoft: ticket emitido para o usuário id=%s", user.id)
+    return _para_o_front(f"/auth/callback?ticket={ticket}")
+
+
+@router.get("/auth/microsoft/callback")
+def callback_microsoft(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """A Microsoft devolve a pessoa para cá. Sempre termina em redirect para o front."""
+    resposta = _resultado_do_callback(request, code, state, error, db)
+    resposta.delete_cookie(COOKIE_STATE, path=CAMINHO_COOKIE, secure=True, httponly=True, samesite="lax")
+    return resposta
+
+
+@router.post("/auth/sso/exchange")
+def trocar_ticket(dados: TicketRequest, db: Session = Depends(get_db)):
+    """
+    O front troca o ticket de uso único pelo token de sessão.
+
+    O ticket guarda só o id: o token nasce aqui, do usuário relido do banco.
+    """
+    try:
+        user_id = sso_ticket_service.resgatar(db, dados.ticket)
+    except SQLAlchemyError as erro:
+        db.rollback()
+        logger.error("login com Microsoft: falha ao resgatar o ticket (%s)", type(erro).__name__)
+        user_id = None
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=TICKET_INVALIDO)
+    return _emitir_token(user)

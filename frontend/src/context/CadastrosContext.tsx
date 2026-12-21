@@ -231,7 +231,8 @@ export const CadastrosProvider: React.FC<{ children: React.ReactNode }> = ({
       const novoUsuario = await apiCreateUsuario(
         data.username,
         data.password,
-        data.role_name
+        data.role_name,
+        data.email,
       );
 
       // Se houver setor_id, atualiza o usuário

@@ -8,46 +8,10 @@ registrado no log de auditoria.
 """
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
-from app.core.security import get_current_user, hash_password
-from app.main import app
 from app.models.log_auditoria import LogAuditoria
-from app.models.role import Role
 from app.models.user import User
 from app.schemas.user import normalizar_email
-from app.utils.db import Base, get_db
-
-
-@pytest.fixture
-def db():
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    sessao = sessionmaker(bind=engine)()
-    for nome in ("Administrador", "Gerente", "Gestor", "Usuário"):
-        sessao.add(Role(name=nome))
-    sessao.commit()
-    papel = {r.name: r.id for r in sessao.query(Role).all()}
-    sessao.add_all([
-        User(id=1, username="admin", password_hash=hash_password("x"), role_id=papel["Administrador"]),
-        User(id=2, username="fulano", password_hash=hash_password("x"), role_id=papel["Usuário"]),
-        User(id=3, username="ciclano", password_hash=hash_password("x"), role_id=papel["Usuário"],
-             email="ciclano@empresa.com"),
-    ])
-    sessao.commit()
-    app.dependency_overrides[get_db] = lambda: sessao
-    yield sessao
-    sessao.close()
-
-
-@pytest.fixture
-def como(db):
-    def _como(user_id: int):
-        usuario = db.get(User, user_id)
-        app.dependency_overrides[get_current_user] = lambda: usuario
-    return _como
 
 
 @pytest.mark.parametrize("entrada,saida", [

@@ -5,6 +5,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import logo from '../assets/logo.png';
 import { useTheme } from '../context/ThemeContext';
+import { ssoAtivo } from '../services/controlapi';
+import { irParaLoginMicrosoft, mensagemDeErroSso } from '../lib/sso';
 
 const Login: React.FC = () => {
   const { login, loading, error, user } = useAuth();
@@ -12,6 +14,25 @@ const Login: React.FC = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [mostrarMicrosoft, setMostrarMicrosoft] = useState(false);
+  // Volta da Microsoft com erro: /login?erro_sso=<código>. Lido uma vez e
+  // tirado da barra, para não reaparecer ao recarregar.
+  const [erroSso, setErroSso] = useState<string | null>(() =>
+    mensagemDeErroSso(new URLSearchParams(window.location.search).get('erro_sso')),
+  );
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('erro_sso')) {
+      window.history.replaceState(window.history.state, '', '/login');
+    }
+    let vivo = true;
+    void ssoAtivo().then((ativo) => {
+      if (vivo) setMostrarMicrosoft(ativo);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -26,6 +47,7 @@ const Login: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErroSso(null);
     await login(username, password);
   };
 
@@ -88,9 +110,12 @@ const Login: React.FC = () => {
             required
           />
 
-          {error && (
-            <div className="text-sm text-red-400 text-center bg-red-900/40 p-2 rounded-lg border border-red-500/40">
-              {error}
+          {(erroSso || error) && (
+            <div
+              role="alert"
+              className="text-sm text-red-400 text-center bg-red-900/40 p-2 rounded-lg border border-red-500/40"
+            >
+              {erroSso || error}
             </div>
           )}
 
@@ -111,6 +136,32 @@ const Login: React.FC = () => {
             )}
           </button>
         </form>
+
+        {mostrarMicrosoft && (
+          <>
+            <div className="flex items-center gap-3 my-5 text-gray-400 text-xs">
+              <div className="flex-1 h-px bg-white/20" />
+              ou
+              <div className="flex-1 h-px bg-white/20" />
+            </div>
+            <button
+              type="button"
+              onClick={irParaLoginMicrosoft}
+              disabled={loading}
+              className="w-full h-[48px] bg-white hover:bg-gray-100 disabled:opacity-50 text-[#5e5e5e]
+                         font-semibold text-[15px] rounded-lg transition flex items-center justify-center
+                         gap-3 shadow-md"
+            >
+              <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+                <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+                <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+                <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+              </svg>
+              Entrar com Microsoft
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

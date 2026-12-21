@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 
 // Lazy loading de páginas para melhor performance
 const Login = lazy(() => import('./pages/Login'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Patrimonios = lazy(() => import('./pages/Patrimonios'));
 const Transferencias = lazy(() => import('./pages/Transferencias'));
@@ -50,6 +51,8 @@ const AppRoutes: React.FC = () => (
   <Suspense fallback={<PageLoader />}>
     <Routes>
     <Route path="/login" element={<Login />} />
+    {/* Volta do login com Microsoft: troca o ticket e vai para o dashboard. */}
+    <Route path="/auth/callback" element={<AuthCallback />} />
 
     <Route
       path="/dashboard"

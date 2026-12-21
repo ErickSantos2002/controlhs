@@ -84,6 +84,8 @@ export interface UsuarioCreate {
   password: string;
   role_name?: string;
   setor_id?: number;
+  /** E-mail corporativo: é por ele que o login com Microsoft acha a conta. */
+  email?: string | null;
 }
 
 /**
@@ -94,6 +96,8 @@ export interface UsuarioUpdate {
   password?: string;
   role_name?: string;
   setor_id?: number;
+  /** Omitido não mexe; null ou vazio apaga (só administrador). */
+  email?: string | null;
 }
 
 // ========================================

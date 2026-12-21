@@ -19,8 +19,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.core.security import get_current_user  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+from app.core.security import get_current_user, hash_password  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.role import Role  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.utils.db import Base, get_db  # noqa: E402
 
 
 @pytest.fixture
@@ -48,3 +55,33 @@ def logar_como():
         app.dependency_overrides[get_current_user] = lambda: usuario_falso(role, user_id)
 
     return _logar
+
+
+@pytest.fixture
+def db():
+    """Banco SQLite em memória com os perfis e três usuários: admin (1), fulano (2) e ciclano (3, com e-mail)."""
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    sessao = sessionmaker(bind=engine)()
+    for nome in ("Administrador", "Gerente", "Gestor", "Usuário"):
+        sessao.add(Role(name=nome))
+    sessao.commit()
+    papel = {r.name: r.id for r in sessao.query(Role).all()}
+    sessao.add_all([
+        User(id=1, username="admin", password_hash=hash_password("x"), role_id=papel["Administrador"]),
+        User(id=2, username="fulano", password_hash=hash_password("x"), role_id=papel["Usuário"]),
+        User(id=3, username="ciclano", password_hash=hash_password("x"), role_id=papel["Usuário"],
+             email="ciclano@empresa.com"),
+    ])
+    sessao.commit()
+    app.dependency_overrides[get_db] = lambda: sessao
+    yield sessao
+    sessao.close()
+
+
+@pytest.fixture
+def como(db):
+    def _como(user_id: int):
+        usuario = db.get(User, user_id)
+        app.dependency_overrides[get_current_user] = lambda: usuario
+    return _como

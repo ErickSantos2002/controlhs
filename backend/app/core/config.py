@@ -36,6 +36,26 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = Field(default="INFO", description="Nível de log: DEBUG, INFO, WARNING, ERROR")
 
+    # Login com Microsoft (Entra ID), copiado do ChamadosHS (card #2985).
+    # Os cinco vêm do registro do app no Entra (single tenant) e do domínio do
+    # front. Qualquer um vazio = SSO desligado: a API sobe igual, o
+    # `/auth/sso/status` diz `ativo: false` e o front esconde o botão.
+    # `MS_CLIENT_SECRET` é credencial: só no painel, nunca versionado.
+    # `MS_REDIRECT_URI` = `<URL pública da API>/auth/microsoft/callback`, igual
+    # ao cadastrado no Entra; `FRONTEND_URL` = URL pública do front.
+    MS_TENANT_ID: str = ""
+    MS_CLIENT_ID: str = ""
+    MS_CLIENT_SECRET: str = ""
+    MS_REDIRECT_URI: str = ""
+    FRONTEND_URL: str = ""
+
+    @property
+    def sso_ativo(self) -> bool:
+        return all((
+            self.MS_TENANT_ID, self.MS_CLIENT_ID, self.MS_CLIENT_SECRET,
+            self.MS_REDIRECT_URI, self.FRONTEND_URL,
+        ))
+
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod
     def parse_cors_origins(cls, v):

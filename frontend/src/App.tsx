@@ -8,7 +8,7 @@ import Sidebar from './components/Sidebar';
 import CentralButton from './components/CentralButton';
 
 // Rotas onde o layout (Header/Sidebar) não deve aparecer (ex: login)
-const noLayoutRoutes = ['/login'];
+const noLayoutRoutes = ['/login', '/auth/callback'];
 
 const App: React.FC = () => {
   const location = useLocation();

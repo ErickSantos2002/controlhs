@@ -222,7 +222,16 @@ def health_check():
 from fastapi.routing import APIRoute
 from app.core.security import get_current_user
 
-ROTAS_PUBLICAS = {("POST", "/login"), ("GET", "/"), ("GET", "/health")}
+ROTAS_PUBLICAS = {
+    ("POST", "/login"), ("GET", "/"), ("GET", "/health"),
+    # Login com Microsoft: o botão navega para o início, a Microsoft devolve a
+    # pessoa no callback e o front troca o ticket, tudo antes de haver token.
+    # O status diz ao front se mostra o botão.
+    ("GET", "/auth/sso/status"),
+    ("GET", "/auth/microsoft"),
+    ("GET", "/auth/microsoft/callback"),
+    ("POST", "/auth/sso/exchange"),
+}
 
 
 def _exige_login(dependant) -> bool:

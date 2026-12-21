@@ -8,8 +8,10 @@ import {
   Shield,
   Eye,
   EyeOff,
+  Mail,
 } from 'lucide-react';
 import { useCadastros } from '../../context/CadastrosContext';
+import { listarEmailsUsuarios } from '../../services/controlapi';
 import type {
   Usuario,
   UsuarioCreate,
@@ -51,6 +53,7 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
     password: '',
     role_name: 'Usuário',
     setor_id: undefined,
+    email: '',
   });
 
   const [confirmarSenha, setConfirmarSenha] = useState('');
@@ -58,6 +61,9 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [loading, setLoading] = useState(false);
+  // Se a lista de e-mails não carregou, salvar a edição não manda o campo:
+  // um campo vazio por falha de rede não pode apagar o e-mail de ninguém.
+  const emailCarregado = React.useRef(false);
 
   // ========================================
   // EFEITOS
@@ -71,13 +77,34 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
         password: '', // Não mostra senha existente
         role_name: usuario.role_name || usuario.role?.name || 'Usuário',
         setor_id: usuario.setor_id,
+        email: '',
       });
+      // A listagem geral não traz e-mail (dado de pessoa): só o administrador
+      // lê, numa rota própria. Esta aba já é só do administrador.
+      // Até a lista chegar, salvar não mexe no e-mail (ver handleSubmit).
+      emailCarregado.current = false;
+      let vivo = true;
+      void listarEmailsUsuarios()
+        .then((lista) => {
+          if (!vivo) return;
+          const achado = lista.find((e) => e.user_id === usuario.id);
+          setFormData((f) => ({ ...f, email: achado?.email ?? '' }));
+          emailCarregado.current = true;
+        })
+        .catch(() => {
+          // Sem a lista, o campo fica vazio e salvar não apaga o e-mail.
+        });
+      setErrors({});
+      return () => {
+        vivo = false;
+      };
     } else {
       setFormData({
         username: '',
         password: '',
         role_name: 'Usuário',
         setor_id: undefined,
+        email: '',
       });
       setConfirmarSenha('');
     }
@@ -173,6 +200,9 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
           role_name: formData.role_name,
           setor_id: formData.setor_id,
         };
+        if (emailCarregado.current) {
+          updateData.email = formData.email?.trim() || null;
+        }
         
         // Só inclui senha se foi fornecida
         if (formData.password) {
@@ -190,6 +220,10 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
       // Trata erro de username duplicado
       if (err.response?.status === 400 && err.response?.data?.detail?.includes('already exists')) {
         setErrors({ username: 'Este nome de usuário já está em uso' });
+      } else if (err.response?.data?.detail === 'E-mail já cadastrado em outro usuário') {
+        setErrors({ email: 'Este e-mail já está em outro usuário' });
+      } else if (err.response?.status === 422) {
+        setErrors({ email: 'Confira o e-mail digitado' });
       } else {
         alert(err.response?.data?.detail || 'Erro ao salvar usuário');
       }
@@ -281,6 +315,51 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
                   <AlertCircle className="w-4 h-4" />
                   <span>{errors.username}</span>
                 </div>
+              )}
+            </div>
+
+            {/* Campo E-mail: liga a conta ao login com Microsoft */}
+            <div className="mb-4">
+              <label
+                htmlFor="email"
+                className="flex items-center gap-1 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+              >
+                <Mail className="w-4 h-4" />
+                E-mail corporativo
+              </label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email ?? ''}
+                onChange={handleInputChange}
+                disabled={isReadOnly}
+                className={`
+                  w-full px-4 py-2 border rounded-lg
+                  bg-white dark:bg-[#2a2a2a]
+                  text-gray-900 dark:text-gray-100
+                  ${errors.email
+                    ? 'border-red-500 dark:border-red-400'
+                    : 'border-gray-300 dark:border-gray-600'
+                  }
+                  ${isReadOnly
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'focus:outline-none focus:ring-2 focus:ring-blue-500'
+                  }
+                  transition-colors
+                `}
+                placeholder="nome@healthsafetytech.com"
+                maxLength={255}
+              />
+              {errors.email ? (
+                <div className="mt-1 flex items-center gap-1 text-red-500 dark:text-red-400 text-sm">
+                  <AlertCircle className="w-4 h-4" />
+                  <span>{errors.email}</span>
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Com e-mail, a pessoa também entra pelo botão "Entrar com Microsoft". Sem e-mail, só com senha.
+                </p>
               )}
             </div>
 

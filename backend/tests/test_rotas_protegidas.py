@@ -18,7 +18,12 @@ def test_nenhuma_rota_fica_sem_login():
 
 
 def test_rotas_publicas_sao_so_as_esperadas():
-    assert ROTAS_PUBLICAS == {("POST", "/login"), ("GET", "/"), ("GET", "/health")}
+    assert ROTAS_PUBLICAS == {
+        ("POST", "/login"), ("GET", "/"), ("GET", "/health"),
+        # login com Microsoft: tudo antes de haver token
+        ("GET", "/auth/sso/status"), ("GET", "/auth/microsoft"),
+        ("GET", "/auth/microsoft/callback"), ("POST", "/auth/sso/exchange"),
+    }
 
 
 def _todas_as_rotas():
