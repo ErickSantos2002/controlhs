@@ -2,7 +2,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate
+from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate, UserAdminOut, EmailDeUsuario
+from app.utils.logs import registrar_log
 from app.models.user import User
 from app.models.role import Role
 from app.models.setor import Setor  # 🆕 IMPORT
@@ -14,11 +15,34 @@ from app.core.security import get_current_user, exigir_perfil
 router = APIRouter()
 
 
-@router.post("/register", response_model=UserOut)
+def _garantir_email_livre(db: Session, email, ignorar_id=None) -> None:
+    """400 se outro usuário já tem este e-mail (`email` já vem normalizado)."""
+    if not email:
+        return
+    consulta = db.query(User).filter(User.email == email)
+    if ignorar_id is not None:
+        consulta = consulta.filter(User.id != ignorar_id)
+    if consulta.first():
+        raise HTTPException(status_code=400, detail="E-mail já cadastrado em outro usuário")
+
+
+def _registrar_troca_de_email(db: Session, alvo_id: int, autor_id: int, de, para) -> None:
+    """O e-mail decide quem entra pela Microsoft: toda mudança vai para o log."""
+    registrar_log(
+        db,
+        acao="alteracao_de_email",
+        entidade="users",
+        entidade_id=alvo_id,
+        usuario_id=autor_id,
+        detalhes={"de": de, "para": para},
+    )
+
+
+@router.post("/register", response_model=UserAdminOut)
 def register(
     user_in: UserCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(exigir_perfil("Administrador")),
+    admin: User = Depends(exigir_perfil("Administrador")),
 ):
     """
     Registra um novo usuário no sistema. Só administrador.
@@ -45,8 +69,11 @@ def register(
         if not setor:
             raise HTTPException(status_code=400, detail=f"Setor {user_in.setor_id} não encontrado.")
     
+    _garantir_email_livre(db, user_in.email)
+
     new_user = User(
         username=user_in.username.lower(),
+        email=user_in.email,
         password_hash=hash_password(user_in.password),
         role_id=role.id,
         setor_id=user_in.setor_id  # 🆕 NOVO CAMPO
@@ -54,6 +81,8 @@ def register(
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+    if new_user.email:
+        _registrar_troca_de_email(db, new_user.id, admin.id, None, new_user.email)
     return new_user
 
 
@@ -108,6 +137,17 @@ def list_users(db: Session = Depends(get_db), current_user: User = Depends(get_c
     return users
 
 
+# Antes de /users/{user_id}: na ordem inversa, "emails" seria lido como id.
+@router.get("/users/emails", response_model=list[EmailDeUsuario])
+def listar_emails(
+    db: Session = Depends(get_db),
+    _: User = Depends(exigir_perfil("Administrador")),
+):
+    """E-mails cadastrados. Só administrador: a listagem geral não mostra e-mail."""
+    linhas = db.query(User.id, User.email).filter(User.email.isnot(None)).order_by(User.id).all()
+    return [EmailDeUsuario(user_id=i, email=e) for i, e in linhas]
+
+
 @router.get("/users/{user_id}", response_model=UserOut)
 def get_user_by_id(
     user_id: int,
@@ -125,7 +165,7 @@ def get_user_by_id(
     return user
 
 
-@router.put("/users/{user_id}", response_model=UserOut)
+@router.put("/users/{user_id}", response_model=UserAdminOut)
 def update_user(
     user_id: int,
     user_in: UserUpdate,
@@ -147,6 +187,7 @@ def update_user(
             and user_in.username is None
             and user_in.role_name is None
             and user_in.setor_id is None
+            and "email" not in user_in.model_fields_set
         )
         if not so_a_propria_senha:
             raise HTTPException(
@@ -184,8 +225,16 @@ def update_user(
                 raise HTTPException(status_code=400, detail=f"Setor {user_in.setor_id} não encontrado.")
             user.setor_id = user_in.setor_id
 
+    # E-mail: omitido não mexe; null ou vazio apaga.
+    email_anterior = user.email
+    if "email" in user_in.model_fields_set and user_in.email != email_anterior:
+        _garantir_email_livre(db, user_in.email, ignorar_id=user.id)
+        user.email = user_in.email
+
     db.commit()
     db.refresh(user)
+    if user.email != email_anterior:
+        _registrar_troca_de_email(db, user.id, current_user.id, email_anterior, user.email)
     return user
 
 

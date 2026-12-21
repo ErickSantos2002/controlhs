@@ -10,6 +10,9 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
+    # E-mail corporativo, normalizado (schemas.user.normalizar_email). É por ele
+    # que o login com Microsoft acha a conta: único quando preenchido.
+    email = Column(String(255), nullable=True, unique=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # Foreign Keys

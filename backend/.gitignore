@@ -54,6 +54,8 @@ logs/
 
 # Backups
 *.sql
+!migrations/*.sql
+!migration_*.sql
 *.dump
 backups/
 
