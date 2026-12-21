@@ -19,8 +19,6 @@ interface e commit em **português do Brasil**.
   para o login em caso de 401). Estado em `context/`, aninhados em `main.tsx`:
   Theme → Auth → Transferencias → Patrimonios → Cadastros → Dashboard.
 - Docs longos: `backend/README.md`, `backend/DEPLOY.md`, `frontend/README.md`.
-- `backend/docker-compose.yml` e `backend/traefik/` são da época antes do Easypanel: produção
-  não usa.
 
 ## Rodar
 
