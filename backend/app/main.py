@@ -212,3 +212,42 @@ def health_check():
         "status": "healthy",
         "service": "ControlHS API"
     }
+# ========================================
+# TRAVA: NENHUMA ROTA SEM LOGIN
+# ========================================
+# Em 21/12/2026, 24 rotas respondiam sem token (até criar Administrador e trocar
+# senha de qualquer um). Rota pública de propósito entra aqui; o resto exige
+# get_current_user. Se faltar, a API não sobe.
+
+from fastapi.routing import APIRoute
+from app.core.security import get_current_user
+
+ROTAS_PUBLICAS = {("POST", "/login"), ("GET", "/"), ("GET", "/health")}
+
+
+def _exige_login(dependant) -> bool:
+    return any(
+        sub.call is get_current_user or _exige_login(sub)
+        for sub in dependant.dependencies
+    )
+
+
+def rotas_sem_login(aplicacao: FastAPI) -> list:
+    abertas = []
+    for rota in aplicacao.routes:
+        if not isinstance(rota, APIRoute):
+            continue
+        for metodo in sorted(rota.methods):
+            if (metodo, rota.path) in ROTAS_PUBLICAS:
+                continue
+            if not _exige_login(rota.dependant):
+                abertas.append(f"{metodo} {rota.path}")
+    return abertas
+
+
+_abertas = rotas_sem_login(app)
+if _abertas:
+    raise RuntimeError(
+        "Rotas sem login (adicione Depends(get_current_user) ou ponha em ROTAS_PUBLICAS): "
+        + ", ".join(_abertas)
+    )

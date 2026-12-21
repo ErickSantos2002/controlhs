@@ -9,15 +9,19 @@ from app.models.setor import Setor  # 🆕 IMPORT
 from app.utils.db import get_db
 from app.core.security import hash_password, verify_password, create_access_token
 from sqlalchemy import func
-from app.core.security import get_current_user
+from app.core.security import get_current_user, exigir_perfil
 
 router = APIRouter()
 
 
 @router.post("/register", response_model=UserOut)
-def register(user_in: UserCreate, db: Session = Depends(get_db)):
+def register(
+    user_in: UserCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(exigir_perfil("Administrador")),
+):
     """
-    Registra um novo usuário no sistema.
+    Registra um novo usuário no sistema. Só administrador.
     
     🆕 Agora aceita setor_id para vincular o usuário a um setor.
     """
@@ -41,8 +45,6 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         if not setor:
             raise HTTPException(status_code=400, detail=f"Setor {user_in.setor_id} não encontrado.")
     
-    print("DEBUG PASSWORD:", repr(user_in.password), type(user_in.password), len(user_in.password))
-
     new_user = User(
         username=user_in.username.lower(),
         password_hash=hash_password(user_in.password),
@@ -107,7 +109,11 @@ def list_users(db: Session = Depends(get_db), current_user: User = Depends(get_c
 
 
 @router.get("/users/{user_id}", response_model=UserOut)
-def get_user_by_id(user_id: int, db: Session = Depends(get_db)):
+def get_user_by_id(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """
     Obtém informações de um usuário específico.
     
@@ -120,12 +126,34 @@ def get_user_by_id(user_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/users/{user_id}", response_model=UserOut)
-def update_user(user_id: int, user_in: UserUpdate, db: Session = Depends(get_db)):
+def update_user(
+    user_id: int,
+    user_in: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """
     Atualiza informações de um usuário.
+
+    Administrador altera qualquer usuário. Os demais só trocam a própria senha:
+    nome, perfil e setor ficam com o administrador.
     
     🆕 Agora permite atualizar o setor_id do usuário.
     """
+    eh_admin = current_user.role is not None and current_user.role.name == "Administrador"
+    if not eh_admin:
+        so_a_propria_senha = (
+            user_id == current_user.id
+            and user_in.username is None
+            and user_in.role_name is None
+            and user_in.setor_id is None
+        )
+        if not so_a_propria_senha:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Seu perfil não tem permissão para esta ação.",
+            )
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")

@@ -58,3 +58,17 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
 
     return user
+
+def exigir_perfil(*perfis: str):
+    """Dependência que só deixa passar usuário logado com um dos perfis dados (403 senão)."""
+
+    def _checar(current_user: User = Depends(get_current_user)) -> User:
+        perfil = current_user.role.name if current_user.role else None
+        if perfil not in perfis:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Seu perfil não tem permissão para esta ação.",
+            )
+        return current_user
+
+    return _checar

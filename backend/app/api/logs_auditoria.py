@@ -10,7 +10,7 @@ from app.models.user import User
 from app.schemas.log_auditoria import LogAuditoriaCreate, LogAuditoriaOut, LogAuditoriaListResponse
 from app.core.security import get_current_user
 
-router = APIRouter(prefix="/logs", tags=["Logs de Auditoria"])
+router = APIRouter(prefix="/logs", tags=["Logs de Auditoria"], dependencies=[Depends(get_current_user)])
 
 @router.post("/", response_model=LogAuditoriaOut)
 def create_log(log_in: LogAuditoriaCreate, db: Session = Depends(get_db)):

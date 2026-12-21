@@ -18,7 +18,7 @@ import time
 import re
 from pathlib import Path
 
-router = APIRouter(prefix="/anexos", tags=["Anexos"])
+router = APIRouter(prefix="/anexos", tags=["Anexos"], dependencies=[Depends(get_current_user)])
 
 # ========================================
 # 🔧 CONFIGURAÇÕES

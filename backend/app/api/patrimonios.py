@@ -9,7 +9,7 @@ from app.utils.logs import registrar_log
 from app.core.security import get_current_user
 from app.models.user import User
 
-router = APIRouter(prefix="/patrimonios", tags=["Patrimônios"])
+router = APIRouter(prefix="/patrimonios", tags=["Patrimônios"], dependencies=[Depends(get_current_user)])
 
 # ===================== CRIAR =====================
 @router.post("/", response_model=PatrimonioOut)

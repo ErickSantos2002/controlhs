@@ -3,13 +3,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
 from app.utils.db import get_db
+from app.core.security import get_current_user, exigir_perfil
 from app.models.categoria import Categoria
 from app.schemas.categoria import CategoriaCreate, CategoriaUpdate, CategoriaOut
 
-router = APIRouter(prefix="/categorias", tags=["Categorias"])
+router = APIRouter(prefix="/categorias", tags=["Categorias"], dependencies=[Depends(get_current_user)])
 
 @router.post("/", response_model=CategoriaOut)
-def create_categoria(categoria_in: CategoriaCreate, db: Session = Depends(get_db)):
+def create_categoria(categoria_in: CategoriaCreate, db: Session = Depends(get_db), _: object = Depends(exigir_perfil("Administrador", "Gerente"))):
     existente = db.query(Categoria).filter(Categoria.nome.ilike(categoria_in.nome)).first()
     if existente:
         raise HTTPException(status_code=400, detail="Categoria já cadastrada.")
@@ -32,7 +33,7 @@ def get_categoria(categoria_id: int, db: Session = Depends(get_db)):
     return categoria
 
 @router.put("/{categoria_id}", response_model=CategoriaOut)
-def update_categoria(categoria_id: int, categoria_in: CategoriaUpdate, db: Session = Depends(get_db)):
+def update_categoria(categoria_id: int, categoria_in: CategoriaUpdate, db: Session = Depends(get_db), _: object = Depends(exigir_perfil("Administrador", "Gerente"))):
     categoria = db.query(Categoria).filter(Categoria.id == categoria_id).first()
     if not categoria:
         raise HTTPException(status_code=404, detail="Categoria não encontrada.")
@@ -45,7 +46,7 @@ def update_categoria(categoria_id: int, categoria_in: CategoriaUpdate, db: Sessi
     return categoria
 
 @router.delete("/{categoria_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_categoria(categoria_id: int, db: Session = Depends(get_db)):
+def delete_categoria(categoria_id: int, db: Session = Depends(get_db), _: object = Depends(exigir_perfil("Administrador", "Gerente"))):
     categoria = db.query(Categoria).filter(Categoria.id == categoria_id).first()
     if not categoria:
         raise HTTPException(status_code=404, detail="Categoria não encontrada.")

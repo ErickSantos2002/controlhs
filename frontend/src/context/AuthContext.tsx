@@ -20,7 +20,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     username: string;
     role: string;
   } | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  // Lido já na criação (e não só no useEffect) para os contexts de dados, que
+  // são recriados quando o token muda (main.tsx), não carregarem duas vezes.
+  const [token, setToken] = useState<string | null>(() => {
+    const salvo = localStorage.getItem('access_token');
+    const completo =
+      localStorage.getItem('id') &&
+      localStorage.getItem('username') &&
+      localStorage.getItem('role');
+    return salvo && completo ? salvo : null;
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

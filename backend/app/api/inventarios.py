@@ -19,7 +19,7 @@ from app.core.security import get_current_user
 from app.models.user import User
 from sqlalchemy.orm import joinedload, selectinload
 
-router = APIRouter(prefix="/inventarios", tags=["Inventários"])
+router = APIRouter(prefix="/inventarios", tags=["Inventários"], dependencies=[Depends(get_current_user)])
 
 
 # ===================== CRUD DE INVENTÁRIOS (SESSÕES) =====================
