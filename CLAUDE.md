@@ -1,193 +1,79 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+ControlHS: controle de patrimônio da Health & Safety (cadastro, transferência com aprovação,
+baixa, inventário, anexos e log de auditoria). Código, comentários, interface e commit em
+**português do Brasil**.
 
-## Project Overview
+## Trabalho em andamento: card #2985 do TaskHS
 
-ControlHS is a web-based asset management system (Sistema de Controle de Patrimônio) for organizations to manage and track their physical assets throughout their lifecycle. The system handles asset registration, transfers with approval workflows, asset disposal (baixas), and comprehensive audit logging.
+Deixar o ControlHS igual ao **ChamadosHS** (`~/github/ChamadosHS`, unificado em 14/12/2026):
+um repositório só e entrada com Microsoft. Leia o `CLAUDE.md` do ChamadosHS antes de começar:
+é o modelo de estrutura, de deploy e de login.
 
-**Tech Stack:**
-- **Frontend**: React 19 + TypeScript + Vite
-- **Styling**: TailwindCSS 3.4
-- **State Management**: React Context API (multiple feature-based contexts)
-- **Routing**: React Router v6
-- **HTTP Client**: Axios with interceptors
-- **Backend API**: FastAPI (separate repository) at `https://authapicontrolhs.healthsafetytech.com`
+1. **Unificar aqui, no `controlhs`, com o histórico dos dois.** O front vai para `frontend/`.
+   A API vem do repositório `login-controlhs` (`~/github/login-controlhs`) para `backend/`.
+   Faça como no ChamadosHS: primeiro mova os arquivos para a subpasta em cada repositório,
+   depois traga a API com `merge --allow-unrelated-histories`. Os hashes antigos continuam valendo.
+   Não crie um repositório `ControlHS` novo: no Windows, `controlhs` e `ControlHS` são a mesma
+   pasta. Se quiser o nome com maiúsculas, renomeie no GitHub (os links antigos redirecionam).
+2. **Tirar `node_modules/` (~19 mil arquivos) e `dist/` do git.** Estão versionados por engano
+   (o `.gitignore` já os ignora). Use `git rm -r --cached`.
+3. **Easypanel** (projeto `erick`): hoje os dois serviços leem a raiz de cada repositório. Depois
+   de unificar, o `controlhs-sistema` passa a ler `/frontend`, e o `controlhs-api` lê o repositório
+   `controlhs` em `/backend`. Faça o deploy e confira que tudo continua igual. Só então avance.
+4. **Login Microsoft (Entra ID)**, somado à senha, copiado do ChamadosHS:
+   `ChamadosHS/docs/superpowers/specs/2026-12-14-login-microsoft-design.md` e o plano em
+   `.../plans/`. **A tabela `users` não tem e-mail** (só `username`): é preciso migration
+   da coluna (única, normalizada) e preencher o e-mail de cada usuário. Usuário sem e-mail
+   continua entrando só com senha. O registro do app no Entra ID e os segredos `MS_*` ficam
+   com o Erick.
+5. Arquivar o `login-controlhs` no GitHub. Acrescentar o `controlhs` ao helper
+   `~/projetos/apis/apis.py` (login `POST /login`, ver `backend/app/api/auth.py`).
+6. Ao fim de cada etapa, marcar o item na checklist do card #2985 pelo `apis.py`.
+   Depois da unificação, reescrever este arquivo no formato do ChamadosHS e apagar esta seção.
 
-## Development Commands
+## Como está hoje (antes da unificação)
 
-```bash
-# Start development server (runs on http://localhost:5173)
-npm run dev
+| | Repositório | Produção | Serviço Easypanel |
+|---|---|---|---|
+| Front | `controlhs` (este) | controlhs.healthsafetytech.com | `erick_controlhs-sistema` |
+| API | `login-controlhs` | authapicontrolhs.healthsafetytech.com | `erick_controlhs-api` (volume `controlhs-uploads` em `/app/uploads`) |
+| Banco | — | PostgreSQL | `erick_controlhs-banco` |
 
-# Build for production (outputs to dist/)
-npm run build
+Produção roda exatamente o último commit de cada repositório (front `07db760`, API `bb833f5`).
+Homologação (`erick-homo_controlhs-*`) existe, mas está parada (0 réplicas).
 
-# Preview production build
-npm run preview
-```
+### Front (`src/`)
 
-## Architecture
+- React 19 + TypeScript + Vite + Tailwind 3.4, React Router 6, Axios. Servido por nginx (`dockerfile` em duas etapas).
+- Toda chamada à API passa por `src/services/controlapi.ts`: põe o token e manda para o login em caso de 401.
+- Estado em contexts (`src/context/`), aninhados em `src/main.tsx`: Theme → Auth → Transferencias →
+  Patrimonios → Cadastros → Dashboard.
+- Perfis: Administrador (tudo, usuários, aprova baixa), Gestor (cadastra, aprova transferência),
+  Colaborador (vê e pede transferência). `/logs` só para administrador (`RequireAdmin`).
+- `npm run dev` (5173) / `npm run build`. Não há testes.
+- **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**. Dev local mexe em dado real.
 
-### Context-Based State Management
+### API (`login-controlhs/app/`)
 
-The application uses React Context API for global state management, organized by feature domain:
+- FastAPI 0.110 + SQLAlchemy 2 + PostgreSQL, JWT (python-jose) e bcrypt. Gunicorn com Uvicorn, porta 9091.
+- `api/` tem um arquivo por domínio: auth, patrimonios, categorias, setores, transferencias, baixas,
+  inventarios, anexos, logs_auditoria. As rotas ficam **sem** prefixo `/api/v1` (`/login`, `/me`, `/patrimonios/`...).
+- Login: `POST /login` devolve um JWT com `user_id`, `username`, `role`, `setor_id`. Rotas protegidas usam
+  `Depends(get_current_user)` (`core/security.py`).
+- Transferência: criar → `/{id}/aprovar` (com `efetivar_automaticamente` opcional) ou `/{id}/rejeitar` →
+  `/{id}/efetivar`.
+- Anexos em `uploads/anexos/`, limite de 10 MB (middleware `LimitUploadSize`). CORS em `settings.CORS_ORIGINS`.
+- **Sem Alembic e sem pasta de migrations:** o schema vem dos models. Mudança de estrutura é SQL
+  aplicado à mão. Há um `migration_baixas_aprovacao.sql` solto na raiz. Na unificação, crie
+  `backend/migrations/` como no ChamadosHS.
 
-1. **ThemeProvider** (`src/context/ThemeContext.tsx`) - Dark/light theme toggle
-2. **AuthProvider** (`src/context/AuthContext.tsx`) - Authentication, user session, JWT token management
-3. **TransferenciasProvider** (`src/context/TransferenciasContext.tsx`) - Transfer request state
-4. **PatrimoniosProvider** (`src/context/PatrimoniosContext.tsx`) - Asset/patrimônio state
-5. **CadastrosProvider** (`src/context/CadastrosContext.tsx`) - Basic registration data (users, sectors, categories)
-6. **DashboardProvider** (`src/context/DashboardContext.tsx`) - Dashboard metrics and filters
+## Regras
 
-**Provider Nesting Order** (defined in `src/main.tsx`):
-```
-ThemeProvider
-  → AuthProvider
-    → TransferenciasProvider
-      → PatrimoniosProvider
-        → CadastrosProvider
-          → DashboardProvider
-```
-
-### Authentication & Authorization
-
-- **Authentication**: JWT-based, token stored in localStorage
-- **Interceptors**: Axios interceptors in `src/services/controlapi.ts` automatically:
-  - Attach Bearer token to all API requests
-  - Handle 401 responses by redirecting to login (except on login page/request)
-- **Role-Based Access**: Three user roles with different permissions:
-  - **Administrador**: Full system access, user management, approval of baixas
-  - **Gestor**: Asset registration, transfer approvals, sector reports
-  - **Colaborador**: View assets, request transfers
-- **Route Protection**: `ProtectedRoute` component wraps authenticated routes
-- **Admin-Only Routes**: `/logs` route uses `RequireAdmin` wrapper for additional role check
-
-### API Service Layer
-
-All API communication is centralized in `src/services/controlapi.ts`:
-
-**Key Features:**
-- Base URL configuration via `VITE_API_URL` environment variable
-- Automatic token injection via request interceptor
-- Automatic logout on 401 responses via response interceptor
-- Organized by resource endpoints:
-  - Auth: `/login`, `/register`, `/me`
-  - Users: `/users/`
-  - Categorias: `/categorias/`
-  - Setores: `/setores/`
-  - Patrimonios: `/patrimonios/`
-  - Transferencias: `/transferencias/` (with approve/reject/efetivar actions)
-  - Baixas: `/baixas/`
-  - Anexos: `/anexos/` (file upload/download)
-  - Logs: `/logs/`
-
-**Important API Patterns:**
-- Transfer workflow uses specific endpoints:
-  - `POST /transferencias/{id}/aprovar` - Approve transfer
-  - `POST /transferencias/{id}/rejeitar` - Reject transfer
-  - `POST /transferencias/{id}/efetivar` - Execute approved transfer
-- File uploads use FormData with `multipart/form-data` content type
-- File downloads use `responseType: 'blob'` and create temporary download links
-
-### Component Organization
-
-```
-src/
-├── components/          # Reusable UI components
-│   ├── cadastros/      # Registration/CRUD modals (usuarios, setores, categorias)
-│   ├── Header.tsx      # Top navigation bar
-│   ├── Sidebar.tsx     # Side navigation menu
-│   ├── ProtectedRoute.tsx   # Authentication guard
-│   ├── Patrimonio*.tsx      # Asset-related components
-│   ├── Transferencia*.tsx   # Transfer-related components
-│   └── Anexo*.tsx          # File attachment components
-│
-├── pages/              # Route-level page components
-│   ├── Login.tsx       # Login page (no layout)
-│   ├── Dashboard.tsx   # Dashboard with metrics
-│   ├── Patrimonios.tsx # Asset listing/management
-│   ├── Transferencias.tsx  # Transfer requests management
-│   ├── CadastrosBasicos.tsx # User/sector/category management
-│   ├── Logs.tsx        # Audit logs (admin only)
-│   └── NotFound.tsx    # 404 page
-│
-├── context/            # React Context providers
-├── hooks/              # Custom React hooks
-├── services/           # API client (controlapi.ts)
-├── types/              # TypeScript type definitions
-└── styles/             # Global CSS (Tailwind)
-```
-
-### Routing Structure
-
-Defined in `src/router.tsx`:
-
-- `/login` - Public route, no layout
-- `/dashboard` - Protected, main dashboard
-- `/patrimonios` - Protected, asset management
-- `/transferencias` - Protected, transfer management
-- `/cadastros` - Protected, basic registrations (users/sectors/categories)
-- `/logs` - Protected + Admin only, audit logs
-- `/` - Redirects to `/inicio`
-- `*` - 404 Not Found
-
-**Layout Logic** (`src/App.tsx`):
-- Login page renders without Header/Sidebar
-- All other routes render with Header + Sidebar layout
-- Dark mode support via Tailwind classes
-
-## Key Workflows
-
-### Transfer Approval Workflow
-
-1. User creates transfer request (`POST /transferencias/`)
-2. Approver views pending transfers
-3. Approver can:
-   - **Approve**: `POST /transferencias/{id}/aprovar` with optional `efetivar_automaticamente: true`
-   - **Reject**: `POST /transferencias/{id}/rejeitar` with `motivo_rejeicao`
-4. If approved but not auto-efetivated, must call `POST /transferencias/{id}/efetivar` to update asset location
-
-### File Attachments (Anexos)
-
-- Upload: `uploadAnexo(formData)` - FormData must include: file, tipo, patrimonio_id, descricao
-- List: `listAnexos(patrimonioId?)` - Filter by patrimônio if needed
-- Download: `downloadAnexo(id, nomeOriginal?)` - Automatic browser download
-- Delete: `deleteAnexo(id)` - Removes both database record and physical file
-
-## Type Definitions
-
-TypeScript types are organized by domain in `src/types/`:
-- `patrimonios.types.ts` - Asset/patrimônio types
-- `transferencias.types.ts` - Transfer request types (includes TransferenciaAprovar, TransferenciaRejeitar)
-- `anexos.types.ts` - File attachment types
-- `cadastros.types.ts` - User/sector/category types
-
-## Vite Configuration
-
-**Important Settings** (`vite.config.ts`):
-- Dev server port: 5173
-- API proxy: `/api` routes proxy to backend (removes `/api` prefix in rewrite)
-- Path alias: `@` maps to `./src`
-- Output directory: `dist/`
-
-## Docker Deployment
-
-- **Dockerfile**: Multi-stage build (npm build → nginx serve)
-- **nginx.conf**: Serves static files, client-side routing fallback to index.html
-- Production build serves from nginx container
-
-## Testing
-
-No test framework is currently configured in package.json. To add tests, consider:
-- `vitest` for unit/integration tests (works seamlessly with Vite)
-- `@testing-library/react` for component testing
-- `playwright` or `cypress` for e2e tests
-
-## Code Style Notes
-
-- Portuguese naming for business domain terms (patrimônio, transferência, baixa, setor)
-- UI components use Tailwind utility classes with dark mode variants
-- Async/await for all API calls
-- Error handling via try/catch with console.error logging
-- Type safety enforced with TypeScript strict mode
+- **Repositório público** (conta pessoal do Erick). Senha, string de conexão, IP de servidor e dado
+  de pessoa não entram, nem em `.md`. `git add` por caminho, nunca `-A`. `.env` local é cópia da
+  produção: nunca abrir nem imprimir.
+- Dado se altera pela API, em nome do Erick. Banco direto só para estrutura (migration).
+- **Push não publica** (sem webhook): deploy manual pelo Easypanel, VPS `ssh hs-apps`. Sem Docker no
+  PC do Erick: no recesso, teste em produção. Ordem: migration → API → front.
+- Git: equipe pequena, commit e push direto na `main`, sem branch nem PR.
