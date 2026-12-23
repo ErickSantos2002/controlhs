@@ -22,6 +22,7 @@ const MIGRADOS: string[] = [
   'components/ErrorBoundary.tsx',
   'components/ProtectedRoute.tsx',
   'components/ConfirmDialog.tsx',
+  'components/DecisaoModal.tsx',
   'components/PatrimonioModal.tsx',
   'components/PecasDaLista.tsx',
   'components/SeletorDaLista.tsx',

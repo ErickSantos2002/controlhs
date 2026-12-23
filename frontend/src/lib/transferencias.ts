@@ -59,6 +59,15 @@ export const VALIDOS_T: Validos<FiltrosDeTransferencia> = {
   ate: ehData,
 };
 
+/** `Oficina → Escritório`, ou `Oficina (não muda)` quando não há destino novo. */
+export function deParaTexto(
+  origem: number | null | undefined,
+  destino: number | null | undefined,
+  nome: (id?: number | null) => string,
+): string {
+  return !destino || destino === origem ? `${nome(origem)} (não muda)` : `${nome(origem)} → ${nome(destino)}`;
+}
+
 export function recortarTransferencias(
   lista: Transferencia[],
   filtros: FiltrosDeTransferencia,

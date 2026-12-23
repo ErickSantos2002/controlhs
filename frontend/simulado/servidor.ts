@@ -6,8 +6,8 @@ import * as dados from './dados';
  *
  * Existe porque o `npm run dev` fala com a API de PRODUÇÃO. Aqui nada sai do
  * computador: o que não está previsto responde 404 e escrita responde 501. A
- * exceção são a conferência de inventário, os bens e os anexos, que gravam em
- * memória até reiniciar.
+ * exceção são a conferência de inventário, os bens, os anexos, as transferências
+ * e as baixas, que gravam em memória até reiniciar.
  */
 
 export interface Resposta {
@@ -147,6 +147,180 @@ function gravarAnexo(
   return { status: 204, corpo: null };
 }
 
+type Usuario = (typeof dados.usuarios)[number];
+
+/** Motivo ou observação que começa com "falha" simula erro. */
+const pediuFalha = (...textos: (string | null | undefined)[]) =>
+  textos.some((t) => t?.trim().toLowerCase().startsWith('falha'));
+
+const motivoCurto = (): Resposta => ({
+  status: 422,
+  corpo: { detail: [{ loc: ['body', 'motivo_rejeicao'], msg: 'String should have at least 10 characters' }] },
+});
+const proximoId = (lista: { id: number }[]) => Math.max(0, ...lista.map((i) => i.id)) + 1;
+const bemDe = (id: unknown) => dados.patrimonios.find((b) => Number(b.id) === Number(id));
+
+/** Pedir, aprovar, rejeitar, efetivar e excluir, com as recusas da API. */
+function gravarTransferencia(
+  metodo: string,
+  [, id, acao]: string[],
+  corpo: unknown,
+  { id: quem, role, setor_id }: Usuario,
+): Resposta | null {
+  type T = (typeof dados.transferencias)[number];
+  const c = (corpo ?? {}) as Partial<T> & { efetivar_automaticamente?: boolean };
+  if (pediuFalha(c.motivo, c.observacoes, c.motivo_rejeicao)) return erro(500, 'Erro simulado');
+  const agora = new Date().toISOString();
+  const decide = ['Administrador', 'Gestor'].includes(role.name);
+
+  if (metodo === 'POST' && !id) {
+    const bem = bemDe(c.patrimonio_id);
+    if (!bem) return erro(404, 'Patrimônio não encontrado.');
+    if (!decide && bem.responsavel_id !== quem)
+      return erro(403, 'Você só pode solicitar transferência de patrimônios pelos quais é responsável.');
+    const muda = (destino: number | null | undefined, atual: number) => !!destino && destino !== atual;
+    if (!muda(c.setor_destino_id, bem.setor_id) && !muda(c.responsavel_destino_id, bem.responsavel_id))
+      return erro(400, 'Pelo menos o setor ou o responsável deve ser diferente do atual.');
+    const pendente = dados.transferencias.find(
+      (t) => t.patrimonio_id === Number(bem.id) && !t.aprovado_por && !t.motivo_rejeicao,
+    );
+    if (pendente)
+      return erro(400, `Já existe uma transferência pendente (#${pendente.id}) para este patrimônio.`);
+    const nova = {
+      id: proximoId(dados.transferencias),
+      patrimonio_id: Number(bem.id),
+      setor_origem_id: c.setor_origem_id ?? bem.setor_id,
+      setor_destino_id: c.setor_destino_id ?? null,
+      responsavel_origem_id: c.responsavel_origem_id ?? bem.responsavel_id,
+      responsavel_destino_id: c.responsavel_destino_id ?? null,
+      motivo: c.motivo ?? null,
+      solicitante_id: quem,
+      efetivada: false,
+      motivo_rejeicao: null,
+      observacoes: null,
+      aprovado_por: null,
+      data_aprovacao: null,
+      data_efetivacao: null,
+      data_transferencia: agora,
+      criado_em: agora,
+      atualizado_em: agora,
+    } as unknown as T;
+    dados.transferencias.push(nova);
+    return ok(nova);
+  }
+
+  if (metodo === 'DELETE' && role.name !== 'Administrador') return erro(403, 'Sem permissão.');
+  const t = dados.transferencias.find((i) => i.id === Number(id));
+  if (!t) return erro(404, 'Transferência não encontrada.');
+  if (metodo === 'DELETE') {
+    apagar(dados.transferencias, (i) => i === t);
+    return { status: 204, corpo: null };
+  }
+  if (metodo !== 'POST') return null;
+
+  const doSetor = role.name !== 'Gestor' || [t.setor_origem_id, t.setor_destino_id].includes(setor_id);
+  const semPermissao = !decide || (acao !== 'efetivar' && !doSetor);
+
+  if (acao === 'aprovar') {
+    if (t.aprovado_por) return erro(400, 'Esta transferência já foi aprovada.');
+    if (semPermissao) return erro(403, 'Você só pode aprovar transferências relacionadas ao seu setor.');
+    Object.assign(t, {
+      aprovado_por: quem,
+      data_aprovacao: agora,
+      observacoes: c.observacoes ?? null,
+      atualizado_em: agora,
+    });
+    if (!c.efetivar_automaticamente) return ok(t);
+  } else if (acao === 'rejeitar') {
+    if ((c.motivo_rejeicao ?? '').length < 10) return motivoCurto();
+    if (t.aprovado_por || t.motivo_rejeicao) return erro(400, 'Esta transferência já foi processada.');
+    if (semPermissao) return erro(403, 'Você só pode rejeitar transferências relacionadas ao seu setor.');
+    // Como a API: não guarda quem rejeitou.
+    return ok(
+      Object.assign(t, {
+        motivo_rejeicao: c.motivo_rejeicao,
+        data_aprovacao: agora,
+        atualizado_em: agora,
+      }),
+    );
+  } else if (acao !== 'efetivar') return null;
+
+  if (t.motivo_rejeicao) return erro(400, 'Transferências rejeitadas não podem ser efetivadas.');
+  if (!t.aprovado_por) return erro(400, 'Apenas transferências aprovadas podem ser efetivadas.');
+  if (t.efetivada) return erro(400, 'Esta transferência já foi efetivada.');
+  if (semPermissao) return erro(403, 'Apenas gestores e administradores podem efetivar transferências.');
+  const bem = bemDe(t.patrimonio_id);
+  if (!bem) return erro(404, 'Patrimônio não encontrado.');
+  if (t.setor_destino_id) bem.setor_id = t.setor_destino_id;
+  if (t.responsavel_destino_id) bem.responsavel_id = t.responsavel_destino_id;
+  return ok(Object.assign(t, { efetivada: true, data_efetivacao: agora, atualizado_em: agora }));
+}
+
+/** Pedir, aprovar e rejeitar baixa, com as recusas da API. */
+function gravarBaixa(
+  metodo: string,
+  [, id, acao]: string[],
+  corpo: unknown,
+  { id: quem, role }: Usuario,
+): Resposta | null {
+  type B = (typeof dados.baixas)[number];
+  const c = (corpo ?? {}) as Partial<B>;
+  if (metodo !== 'POST') return null;
+  if (pediuFalha(c.motivo, c.observacoes, c.motivo_rejeicao)) return erro(500, 'Erro simulado');
+  const agora = new Date().toISOString();
+
+  if (!id) {
+    if (!['Administrador', 'Gerente'].includes(role.name)) return erro(403, 'Sem permissão.');
+    const bem = bemDe(c.patrimonio_id);
+    if (!bem) return erro(404, 'Patrimônio não encontrado.');
+    if (bem.status === 'baixado') return erro(400, 'Este patrimônio já foi baixado.');
+    const nova = {
+      id: proximoId(dados.baixas),
+      patrimonio_id: Number(bem.id),
+      tipo: c.tipo,
+      motivo: c.motivo ?? null,
+      data_baixa: agora,
+      aprovado_por: null,
+      data_aprovacao: null,
+      observacoes: null,
+      rejeitado_por: null,
+      data_rejeicao: null,
+      motivo_rejeicao: null,
+      criado_em: agora,
+      atualizado_em: agora,
+    } as unknown as B;
+    dados.baixas.push(nova);
+    return ok(nova);
+  }
+
+  if (acao !== 'aprovar' && acao !== 'rejeitar') return null;
+  if (role.name !== 'Administrador')
+    return erro(403, `Apenas administradores podem ${acao} baixas.`);
+  const b = dados.baixas.find((i) => i.id === Number(id));
+  if (!b) return erro(404, 'Baixa não encontrada.');
+  if (b.aprovado_por) return erro(400, 'Esta baixa já foi aprovada.');
+  if (b.rejeitado_por) return erro(400, 'Esta baixa já foi rejeitada.');
+  if (acao === 'rejeitar')
+    return ok(
+      Object.assign(b, {
+        rejeitado_por: quem,
+        data_rejeicao: agora,
+        motivo_rejeicao: c.motivo_rejeicao,
+        atualizado_em: agora,
+      }),
+    );
+  const bem = bemDe(b.patrimonio_id);
+  if (bem) bem.status = 'baixado';
+  return ok(
+    Object.assign(b, {
+      aprovado_por: quem,
+      data_aprovacao: agora,
+      observacoes: c.observacoes ?? null,
+      atualizado_em: agora,
+    }),
+  );
+}
+
 export function responder(
   metodo: string,
   caminho: string,
@@ -177,7 +351,11 @@ export function responder(
           ? gravarBem(metodo, id, corpo)
           : recurso === 'anexos'
             ? gravarAnexo(metodo, id, corpo, usuario.id)
-            : null;
+            : recurso === 'transferencias'
+              ? gravarTransferencia(metodo, partes, corpo, usuario)
+              : recurso === 'baixas'
+                ? gravarBaixa(metodo, partes, corpo, usuario)
+                : null;
     return gravou ?? erro(501, 'Simulado: ainda não grava');
   }
 

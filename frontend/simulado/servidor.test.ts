@@ -110,4 +110,82 @@ describe('API simulada', () => {
   it('rota desconhecida responde 404, nunca repassa', () => {
     expect(responder('GET', '/nao-existe', null, 'simulado-admin').status).toBe(404);
   });
+
+  describe('transferências e baixas', () => {
+    const como = (quem: string, caminho: string, corpo: unknown = {}, metodo = 'POST') =>
+      responder(metodo, caminho, corpo, `simulado-${quem}`);
+    const bem = (id: number) =>
+      responder('GET', `/patrimonios/${id}`, null, 'simulado-admin').corpo as Record<string, unknown>;
+    const motivo = 'Um motivo comprido';
+
+    it('pede, aprova e efetiva uma transferência, e o bem muda', () => {
+      const pedido = { patrimonio_id: 30, setor_destino_id: 1, responsavel_destino_id: 1, motivo };
+      const destino = { setor_destino_id: 1, responsavel_destino_id: 1 };
+      const antes = { ...bem(30) };
+      const nova = como('admin', '/transferencias/', pedido);
+      expect(nova).toMatchObject({
+        status: 200,
+        corpo: { ...destino, setor_origem_id: antes.setor_id, solicitante_id: 1, efetivada: false },
+      });
+      const { id } = nova.corpo as { id: number };
+      expect(como('admin', '/transferencias/', pedido).status).toBe(400);
+      expect(como('admin', `/transferencias/${id}/efetivar`).status).toBe(400);
+      expect(como('admin', `/transferencias/${id}/aprovar`, { observacoes: 'ok' }).corpo).toMatchObject({
+        aprovado_por: 1,
+        observacoes: 'ok',
+        efetivada: false,
+      });
+      expect(como('admin', `/transferencias/${id}/aprovar`)).toMatchObject({
+        status: 400,
+        corpo: { detail: 'Esta transferência já foi aprovada.' },
+      });
+      expect(como('admin', `/transferencias/${id}/efetivar`).corpo).toMatchObject({ efetivada: true });
+      expect(bem(30)).toMatchObject({ setor_id: 1, responsavel_id: 1 });
+      expect(como('gestor', `/transferencias/${id}`, null, 'DELETE').status).toBe(403);
+      expect(como('admin', `/transferencias/${id}`, null, 'DELETE').status).toBe(204);
+    });
+
+    it('rejeitar exige motivo e não diz por quem, como a API', () => {
+      const curto = como('admin', '/transferencias/5/rejeitar', { motivo_rejeicao: 'curto' });
+      expect(curto.status).toBe(422);
+      expect(Array.isArray((curto.corpo as { detail: unknown }).detail)).toBe(true);
+      expect(como('admin', '/transferencias/5/rejeitar', { motivo_rejeicao: motivo }).corpo).toMatchObject({
+        motivo_rejeicao: motivo,
+        aprovado_por: null,
+      });
+      expect(como('admin', '/transferencias/5/rejeitar', { motivo_rejeicao: motivo }).status).toBe(400);
+    });
+
+    it('aprovar já efetivando', () => {
+      const r = como('admin', '/transferencias/9/aprovar', { efetivar_automaticamente: true });
+      expect(r.corpo).toMatchObject({ aprovado_por: 1, efetivada: true });
+    });
+
+    it('perfil sem permissão recebe 403', () => {
+      expect(como('gerente', '/transferencias/1/aprovar').status).toBe(403);
+      expect(como('gestor', '/transferencias/1/aprovar').status).toBe(403);
+      expect(como('gestor', '/baixas/', { patrimonio_id: 31, tipo: 'perda', motivo }).status).toBe(403);
+      expect(como('gerente', '/baixas/1/aprovar').status).toBe(403);
+    });
+
+    it('pede e decide baixas', () => {
+      const nova = como('gerente', '/baixas/', { patrimonio_id: 31, tipo: 'perda', motivo });
+      expect(nova).toMatchObject({ status: 200, corpo: { tipo: 'perda', aprovado_por: null } });
+      const { id } = nova.corpo as { id: number };
+      expect(como('admin', `/baixas/${id}/aprovar`).corpo).toMatchObject({ aprovado_por: 1 });
+      expect(bem(31).status).toBe('baixado');
+      expect(como('admin', `/baixas/${id}/rejeitar`, { motivo_rejeicao: motivo }).status).toBe(400);
+      expect(como('admin', '/baixas/', { patrimonio_id: 31, tipo: 'perda', motivo }).status).toBe(400);
+      expect(como('admin', '/baixas/1/rejeitar', { motivo_rejeicao: motivo }).corpo).toMatchObject({
+        rejeitado_por: 1,
+        motivo_rejeicao: motivo,
+      });
+    });
+
+    it('o texto falha simula erro', () => {
+      expect(como('admin', '/transferencias/1/aprovar', { observacoes: 'falha' }).status).toBe(500);
+      expect(como('admin', '/transferencias/', { patrimonio_id: 32, motivo: 'falha simulada' }).status).toBe(500);
+      expect(como('admin', '/baixas/4/rejeitar', { motivo_rejeicao: 'falha simulada' }).status).toBe(500);
+    });
+  });
 });

@@ -3,6 +3,7 @@ import type { Transferencia } from '../types/transferencias.types';
 import type { Nomes } from './filtros';
 import {
   contarTransferencias,
+  deParaTexto,
   filtrosPadraoT,
   linhasDoExcelT,
   ordenarTransferencias,
@@ -48,6 +49,13 @@ describe('transferências', () => {
     expect(filtrosPadraoT(gestor)).toMatchObject({ setor: '2', responsavel: 'todos' });
     expect(filtrosPadraoT({ ...gestor, setorId: '' }).setor).toBe('todos');
     expect(filtrosPadraoT(comum)).toMatchObject({ setor: 'todos', responsavel: '4' });
+  });
+
+  it('diz de onde para onde, ou que não muda', () => {
+    expect(deParaTexto(1, 2, nomes.setor)).toBe('Oficina → Escritório');
+    expect(deParaTexto(1, undefined, nomes.setor)).toBe('Oficina (não muda)');
+    expect(deParaTexto(1, 1, nomes.setor)).toBe('Oficina (não muda)');
+    expect(deParaTexto(null, 9, nomes.setor)).toBe('— → #9');
   });
 
   it('setor e responsável batem na origem ou no destino', () => {
