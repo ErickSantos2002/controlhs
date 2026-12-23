@@ -74,7 +74,6 @@ describe('rotas', () => {
 
   it.each([
     '/dashboard',
-    '/patrimonios',
     '/transferencias',
     '/baixas',
     '/inventarios',
@@ -88,6 +87,7 @@ describe('rotas', () => {
 
   it.each([
     '/inventarios/1/conferencia',
+    '/patrimonios',
     '/patrimonios/1',
   ])('%s já é do visual novo, fora da moldura', async (endereco) => {
     const caixa = await abrir(endereco, 'Administrador');

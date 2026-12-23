@@ -102,41 +102,6 @@ export interface Usuario {
 }
 
 // ========================================
-// INTERFACES DE FILTROS
-// ========================================
-
-/**
- * Interface para filtros da página de patrimônios
- */
-export interface FiltrosPatrimonio {
-  busca: string;
-  categoria: string;
-  setor: string;
-  status: string;
-  responsavel: string;
-  dataInicio?: string;
-  dataFim?: string;
-}
-
-/**
- * Interface para ordenação da tabela
- */
-export interface OrdenacaoPatrimonio {
-  campo: OrdenacaoCampo;
-  direcao: 'asc' | 'desc';
-}
-
-/**
- * Interface para paginação
- */
-export interface Paginacao {
-  paginaAtual: number;
-  itensPorPagina: number;
-  totalItens: number;
-  totalPaginas: number;
-}
-
-// ========================================
 // INTERFACES DO CONTEXT
 // ========================================
 
@@ -150,23 +115,12 @@ export interface PatrimoniosContextData {
   setores: Setor[];
   usuarios: Usuario[];
 
-  // Filtros
-  filtros: FiltrosPatrimonio;
-  setFiltros: (filtros: FiltrosPatrimonio) => void;
-
-  // Ordenação
-  ordenacao: OrdenacaoPatrimonio;
-  setOrdenacao: (ordenacao: OrdenacaoPatrimonio) => void;
-
   // Estados
   /** Primeira carga: ainda não há nada para mostrar. */
   loading: boolean;
   /** Buscando de novo, com o dado anterior na tela. */
   atualizando: boolean;
   error: string | null;
-
-  // Dados computados
-  patrimoniosFiltrados: Patrimonio[];
 
   // Funções CRUD
   createPatrimonio: (data: PatrimonioCreate) => Promise<Patrimonio>;
@@ -176,78 +130,4 @@ export interface PatrimoniosContextData {
   refreshData: () => Promise<void>;
   /** Busca por trás, ao entrar na tela. */
   atualizar: () => Promise<void>;
-}
-
-// ========================================
-// ENUMS E CONSTANTES
-// ========================================
-
-/**
- * Status possíveis de um patrimônio
- */
-export enum StatusPatrimonio {
-  ATIVO = 'ativo',
-  MANUTENCAO = 'manutencao',
-  BAIXADO = 'baixado',
-}
-
-/**
- * Labels para exibição dos status
- */
-export const STATUS_LABELS: Record<string, string> = {
-  ativo: 'Ativo',
-  manutencao: 'Em Manutenção',
-  baixado: 'Baixado',
-};
-
-/**
- * Cores dos badges de status
- */
-export const STATUS_COLORS: Record<string, string> = {
-  ativo: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-  manutencao:
-    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-  baixado: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-};
-
-/**
- * Opções de itens por página
- */
-export const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-// ========================================
-// TYPES AUXILIARES
-// ========================================
-
-/**
- * Type para erros de validação
- */
-export type ValidationErrors = Partial<Record<keyof PatrimonioCreate, string>>;
-
-/**
- * Type para modo do modal
- */
-export type ModalMode = 'create' | 'edit' | 'view' | null;
-
-export type OrdenacaoCampo =
-  | keyof Patrimonio
-  | 'categoria_nome'
-  | 'setor_nome'
-  | 'responsavel_nome';
-
-/**
- * Type para exportação Excel
- */
-export interface PatrimonioExportData {
-  ID: string;
-  Nome: string;
-  'Número de Série': string;
-  Categoria: string;
-  Setor: string;
-  Responsável: string;
-  'Data Aquisição': string;
-  'Valor Aquisição': string;
-  'Valor Atual': string;
-  Depreciação: string;
-  Status: string;
 }

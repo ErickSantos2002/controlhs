@@ -1,949 +1,483 @@
-import { codigoDoBem } from '../lib/conferencia';
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import {
-  Plus,
-  Download,
-  Search,
-  Filter,
-  Eye,
-  Edit,
-  Trash2,
-  ChevronUp,
-  ChevronDown,
-  Loader2,
-  AlertCircle,
-  RefreshCw,
-  X,
-  Package,
-  TrendingUp,
-  DollarSign,
-  Barcode,
-} from 'lucide-react';
-import { usePatrimonios } from '../context/PatrimoniosContext';
+import { useEffect, useMemo, useState } from 'react';
+import { Barcode, Download, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Helmet } from 'react-helmet';
+import toast from 'react-hot-toast';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import * as XLSX from 'xlsx';
+import { BarraDeFiltros } from '../components/BarraDeFiltros';
+import { Carregando } from '../components/Carregando';
 import { PatrimonioModal } from '../components/PatrimonioModal';
 import { ExcluirPatrimonio } from '../components/patrimonios/ExcluirPatrimonio';
-import { baixarEtiqueta } from '../lib/etiqueta';
-import toast from 'react-hot-toast';
-import PatrimonioDetalhes from '../components/PatrimonioDetalhes';
+import { SeletorDaLista } from '../components/SeletorDaLista';
+import { SeloDeStatus, STATUS } from '../components/SeloDeStatus';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Pagination,
+  SelectMenu,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '../components/ui';
+import { usePatrimonios } from '../context/PatrimoniosContext';
 import { useAuth } from '../hooks/useAuth';
-import * as XLSX from 'xlsx';
-import type {
-  Patrimonio,
-  FiltrosPatrimonio,
-  OrdenacaoPatrimonio,
-  PatrimonioExportData,
-} from '../types/patrimonios.types';
+import { codigoDoBem, mostrarIdDoBem } from '../lib/conferencia';
+import { dataPura } from '../lib/datas';
+import { baixarEtiqueta } from '../lib/etiqueta';
+import {
+  CAMPOS_DE_ORDEM,
+  cuidaDeTodos,
+  depreciacaoDe,
+  emReais,
+  escreverFiltros,
+  filtrosPadrao,
+  lerFiltros,
+  ordenarBens,
+  recortarBens,
+  totalizar,
+  type CampoDeOrdem,
+  type FiltroEspecial,
+  type FiltrosDeBens,
+} from '../lib/patrimonios';
+import type { Patrimonio } from '../types/patrimonios.types';
 
-// ========================================
-// COMPONENTE INTERNO COM LÓGICA
-// ========================================
+const POR_PAGINA = 10;
 
-const Patrimonios: React.FC = () => {
-  const { user } = useAuth();
+const OPCOES_DE_STATUS = [
+  { value: 'todos', label: 'Todos os status' },
+  ...Object.entries(STATUS.patrimonio).map(([value, { rotulo }]) => ({ value, label: rotulo })),
+];
+
+const PERSONALIZADOS: { value: FiltroEspecial; label: string }[] = [
+  { value: 'nenhum', label: 'Nenhum' },
+  { value: 'antigos', label: 'Bens acima de 5 anos' },
+  { value: 'depreciados', label: 'Totalmente depreciados' },
+  { value: 'em_alta', label: 'Com alto valor residual' },
+];
+
+const COLUNAS: { rotulo: string; campo?: CampoDeOrdem; classe?: string }[] = [
+  { rotulo: 'ID', campo: 'id' },
+  { rotulo: 'Nome', campo: 'nome' },
+  { rotulo: 'Categoria' },
+  { rotulo: 'Responsável' },
+  { rotulo: 'Setor' },
+  { rotulo: 'Aquisição', campo: 'data_aquisicao' },
+  { rotulo: 'Valor atual', campo: 'valor_atual', classe: 'text-right' },
+  { rotulo: 'Depreciação', classe: 'text-right' },
+  { rotulo: 'Status' },
+  { rotulo: 'Ações', classe: 'text-right' },
+];
+
+/** `nome` ou `-nome` no endereço. Sem nada, pelo ID. */
+function lerOrdem(texto: string | null): { campo: CampoDeOrdem; direcao: 'asc' | 'desc' } {
+  const campo = CAMPOS_DE_ORDEM.find((c) => c === texto?.replace(/^-/, ''));
+  if (!campo) return { campo: 'id', direcao: 'asc' };
+  return { campo, direcao: texto?.startsWith('-') ? 'desc' : 'asc' };
+}
+
+export default function Patrimonios() {
   const {
-    patrimoniosFiltrados,
+    patrimonios,
     categorias,
     setores,
     usuarios,
-    filtros,
-    setFiltros,
-    ordenacao,
-    setOrdenacao,
     loading,
+    atualizando,
     error,
-    refreshData,
     atualizar,
+    refreshData,
   } = usePatrimonios();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const [endereco, setEndereco] = useSearchParams();
+
+  const [janela, setJanela] = useState<{ bem: Patrimonio | null } | null>(null);
+  const [aExcluir, setAExcluir] = useState<Patrimonio | null>(null);
 
   // O dado é compartilhado: ao entrar, busca de novo por trás.
   useEffect(() => void atualizar(), [atualizar]);
 
-  // ========================================
-  // ESTADOS LOCAIS
-  // ========================================
+  const role = user?.role ?? '';
+  const veTodos = cuidaDeTodos(role);
+  const podeCriar = ['Administrador', 'Gestor'].includes(role);
+  const podeExcluir = role === 'Administrador';
 
-  // Modais
-  const [modalMode, setModalMode] = useState<'create' | 'edit' | 'view' | null>(
-    null,
+  // Filtro, ordem e página moram no endereço: voltar do bem devolve a lista
+  // como estava, e dá para mandar o link.
+  const id = user?.id ?? 0;
+  const pessoa = useMemo(
+    () => ({ id, role, setorId: localStorage.getItem('setor_id') ?? '' }),
+    [id, role],
   );
-  const [patrimonioSelecionado, setPatrimonioSelecionado] =
-    useState<Patrimonio | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState<Patrimonio | null>(
-    null,
+  const filtros = useMemo(() => lerFiltros(endereco, pessoa), [endereco, pessoa]);
+  const { campo, direcao } = lerOrdem(endereco.get('ordem'));
+
+  const visiveis = useMemo(
+    () => ordenarBens(recortarBens(patrimonios, filtros), campo, direcao),
+    [patrimonios, filtros, campo, direcao],
   );
-
-  // Paginação
-  const [paginaAtual, setPaginaAtual] = useState(1);
-  const itensPorPagina = 10;
-
-  // Busca local (com debounce)
-  const [buscaLocal, setBuscaLocal] = useState('');
-
-  // ========================================
-  // PERMISSÕES
-  // ========================================
-
-  const userRole = user?.role?.toLowerCase() || '';
-  const canCreate = ['administrador', 'gestor'].includes(userRole);
-  const canEdit = ['administrador', 'gestor', 'gerente'].includes(userRole);
-  const canDelete = userRole === 'administrador';
-  const isAdmin = ['gestor', 'administrador', 'gerente'].includes(userRole);
-
-  // ========================================
-  // EFEITOS
-  // ========================================
-
-  // Atualiza busca no contexto com debounce
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setFiltros({ ...filtros, busca: buscaLocal });
-      setPaginaAtual(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [buscaLocal]);
-
-  // Reset página quando filtros mudam
-  useEffect(() => {
-    setPaginaAtual(1);
-  }, [
-    filtros.categoria,
-    filtros.setor,
-    filtros.status,
-    filtros.responsavel,
-    filtros.dataInicio,
-    filtros.dataFim,
-  ]);
-
-  // ========================================
-  // KPIs CALCULADOS
-  // ========================================
-
-  const kpis = useMemo(() => {
-    const total = patrimoniosFiltrados.length;
-    const valorTotal = patrimoniosFiltrados.reduce(
-      (sum, p) => sum + (p.valor_atual || 0),
-      0,
-    );
-    const depreciacaoTotal = patrimoniosFiltrados.reduce(
-      (sum, p) => sum + ((p.valor_aquisicao || 0) - (p.valor_atual || 0)),
-      0,
-    );
-
-    return {
-      total,
-      valorTotal,
-      depreciacaoTotal,
-    };
-  }, [patrimoniosFiltrados]);
-
-  // ========================================
-  // PAGINAÇÃO
-  // ========================================
-
-  const dadosPaginados = useMemo(() => {
-    const inicio = (paginaAtual - 1) * itensPorPagina;
-    const fim = inicio + itensPorPagina;
-    return patrimoniosFiltrados.slice(inicio, fim);
-  }, [patrimoniosFiltrados, paginaAtual, itensPorPagina]);
-
-  const totalPaginas = Math.ceil(patrimoniosFiltrados.length / itensPorPagina);
-  const inicio = (paginaAtual - 1) * itensPorPagina + 1;
-  const fim = Math.min(
-    paginaAtual * itensPorPagina,
-    patrimoniosFiltrados.length,
+  const totais = useMemo(() => totalizar(visiveis), [visiveis]);
+  const nomes = useMemo(
+    () => ({
+      categoria: new Map(categorias.map((c) => [c.id, c.nome])),
+      setor: new Map(setores.map((s) => [s.id, s.nome])),
+      pessoa: new Map(usuarios.map((u) => [u.id, u.username])),
+    }),
+    [categorias, setores, usuarios],
   );
+  const pessoas = useMemo(() => usuarios.map((u) => ({ id: u.id, nome: u.username })), [usuarios]);
 
-  const paginasVisiveis = useMemo(() => {
-    const window = Math.min(5, totalPaginas);
-    let start = 1;
-    if (totalPaginas > 5) {
-      if (paginaAtual <= 3) start = 1;
-      else if (paginaAtual >= totalPaginas - 2) start = totalPaginas - 4;
-      else start = paginaAtual - 2;
-    }
-    return Array.from({ length: window }, (_, i) => start + i);
-  }, [paginaAtual, totalPaginas]);
+  const paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  const pedida = Math.trunc(Number(endereco.get('pagina'))) || 1;
+  const pagina = Math.min(Math.max(1, pedida), paginas);
+  const daPagina = visiveis.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
-  // ========================================
-  // HANDLERS
-  // ========================================
-
-  const handleOrdenar = (campo: OrdenacaoPatrimonio['campo']) => {
-    setOrdenacao({
-      campo: campo as any,
-      direcao:
-        ordenacao.campo === campo && ordenacao.direcao === 'asc'
-          ? 'desc'
-          : 'asc',
-    });
+  /** Mudar filtro ou ordem volta à primeira página. */
+  const ir = (novos: FiltrosDeBens, ordem = endereco.get('ordem'), novaPagina = 1) => {
+    const novo = escreverFiltros(novos, pessoa);
+    if (ordem && ordem !== 'id') novo.set('ordem', ordem);
+    if (novaPagina > 1) novo.set('pagina', String(novaPagina));
+    setEndereco(novo, { replace: true });
   };
+  const filtrar = (mudanca: Partial<FiltrosDeBens>) => ir({ ...filtros, ...mudanca });
 
-  const handleView = (patrimonio: Patrimonio) => {
-    setPatrimonioSelecionado(patrimonio);
-    setModalMode('view');
-  };
+  const padrao = filtrosPadrao(pessoa);
+  const diferentes = (Object.keys(padrao) as (keyof FiltrosDeBens)[]).filter(
+    (c) => filtros[c] !== padrao[c],
+  );
+  const ativosEmMais = diferentes.filter((c) =>
+    ['responsavel', 'de', 'ate', 'especial'].includes(c),
+  ).length;
 
-  const handleEdit = (patrimonio: Patrimonio) => {
-    setPatrimonioSelecionado(patrimonio);
-    setModalMode('edit');
-  };
+  /** Filtro por ID: `'todos'` é o seletor vazio. */
+  const porId = (nome: 'categoria' | 'setor' | 'responsavel') => ({
+    variante: 'filter' as const,
+    valor: filtros[nome] === 'todos' ? undefined : Number(filtros[nome]),
+    aoMudar: (escolhido?: number) => filtrar({ [nome]: escolhido ? String(escolhido) : 'todos' }),
+  });
 
-  const handleDeleteClick = (patrimonio: Patrimonio) => {
-    setShowDeleteConfirm(patrimonio);
-  };
+  const abrirBem = (bem: Patrimonio) =>
+    navigate(`/patrimonios/${bem.id}`, { state: { lista: pathname + search } });
 
-  const handleGenerateBarcode = (patrimonio: Patrimonio) => {
-    baixarEtiqueta(patrimonio).catch((err: Error) => toast.error(err.message));
-  };
-
-  // ✅ ADICIONADO: Lógica no limparFiltros
-  const limparFiltros = () => {
-    // Se for usuário comum, mantém o filtro dele
-    if (!isAdmin && user) {
-      setFiltros({
-        busca: '',
-        categoria: 'todas',
-        setor: 'todos',
-        status: 'todos',
-        responsavel: user.id.toString(), // Mantém filtrado pelo usuário
-        dataInicio: undefined,
-        dataFim: undefined,
-      });
-      setBuscaLocal('');
-    } else {
-      // Admin pode limpar tudo
-      setFiltros({
-        busca: '',
-        categoria: 'todas',
-        setor: 'todos',
-        status: 'todos',
-        responsavel: 'todos',
-        dataInicio: undefined,
-        dataFim: undefined,
-      });
-      setBuscaLocal('');
-    }
-    // ...
-  };
-
-  const handleExportarExcel = () => {
-    if (patrimoniosFiltrados.length === 0) {
-      alert('Nenhum patrimônio para exportar!');
-      return;
-    }
-
-    const dados: PatrimonioExportData[] = patrimoniosFiltrados.map((p) => ({
-      ID: codigoDoBem(p.id),
-      Nome: p.nome,
-      'Número de Série': p.numero_serie || '-',
-      Categoria: categorias.find((c) => c.id === p.categoria_id)?.nome || '-',
-      Setor: setores.find((s) => s.id === p.setor_id)?.nome || '-',
-      Responsável:
-        usuarios.find((u) => u.id === p.responsavel_id)?.username || '-',
-      'Data Aquisição': p.data_aquisicao
-        ? new Date(p.data_aquisicao).toLocaleDateString('pt-BR')
-        : '-',
-      'Valor Aquisição':
-        p.valor_aquisicao?.toLocaleString('pt-BR', {
-          style: 'currency',
-          currency: 'BRL',
-        }) || 'R$ 0,00',
-      'Valor Atual':
-        p.valor_atual?.toLocaleString('pt-BR', {
-          style: 'currency',
-          currency: 'BRL',
-        }) || 'R$ 0,00',
-      Depreciação: (
-        (p.valor_aquisicao || 0) - (p.valor_atual || 0)
-      ).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      Status:
-        p.status === 'ativo'
-          ? 'Ativo'
-          : p.status === 'manutencao'
-            ? 'Em Manutenção'
-            : 'Baixado',
+  function exportar() {
+    const dados = visiveis.map((b) => ({
+      ID: codigoDoBem(b.id),
+      Nome: b.nome,
+      'Número de Série': b.numero_serie || '-',
+      Categoria: nomes.categoria.get(b.categoria_id ?? 0) || '-',
+      Setor: nomes.setor.get(b.setor_id ?? 0) || '-',
+      Responsável: nomes.pessoa.get(b.responsavel_id ?? 0) || '-',
+      'Data Aquisição': b.data_aquisicao ? dataPura(b.data_aquisicao) : '-',
+      'Valor Aquisição': emReais(b.valor_aquisicao),
+      'Valor Atual': emReais(b.valor_atual),
+      Depreciação: emReais(depreciacaoDe(b)),
+      Status: STATUS.patrimonio[b.status ?? 'ativo'].rotulo,
     }));
-
-    const ws = XLSX.utils.json_to_sheet(dados);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Patrimônios');
-
-    const fileName = `patrimonios_${new Date().toISOString().split('T')[0]}.xlsx`;
-    XLSX.writeFile(wb, fileName);
-  };
-
-  // ========================================
-  // HELPERS
-  // ========================================
-
-  const getCategoriaNome = (id?: number) =>
-    categorias.find((c) => c.id === id)?.nome || 'N/A';
-  const getSetorNome = (id?: number) =>
-    setores.find((s) => s.id === id)?.nome || 'N/A';
-  const getResponsavelNome = (id?: number) =>
-    usuarios.find((u) => u.id === id)?.username || 'N/A';
-
-  const formatCurrency = (value?: number) => {
-    if (value == null) return 'R$ 0,00';
-    return value.toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    });
-  };
-
-  const getStatusDisplay = (status?: string) => {
-    if (status === 'ativo') return 'Ativo';
-    if (status === 'manutencao') return 'Em Manutenção';
-    if (status === 'baixado') return 'Baixado';
-    return 'N/A';
-  };
-
-  const OrdenacaoIcon = ({ campo }: { campo: string }) => {
-    if (ordenacao.campo !== campo) return null;
-    return ordenacao.direcao === 'asc' ? (
-      <ChevronUp className="w-4 h-4" />
-    ) : (
-      <ChevronDown className="w-4 h-4" />
-    );
-  };
-
-  // ========================================
-  // RENDER
-  // ========================================
-
-  if (error) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center p-6 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800">
-          <AlertCircle className="w-12 h-12 text-red-600 dark:text-red-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
-            Erro ao carregar dados
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
-          <button
-            onClick={() => refreshData()}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
-          >
-            Tentar Novamente
-          </button>
-        </div>
-      </div>
-    );
+    const pasta = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(dados), 'Patrimônios');
+    XLSX.writeFile(pasta, `patrimonios_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
   }
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Cabeçalho - Padronizado com Dashboard */}
-      <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          {/* Título e Descrição */}
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-[#facc15] tracking-tight">
-              Gestão de Patrimônios
-            </h1>
-            <p className="text-gray-600 dark:text-gray-300 mt-1">
-              Gerencie todos os bens patrimoniais da organização
-            </p>
-          </div>
+    <div className="space-y-4 pb-16">
+      <Helmet>
+        <title>Patrimônios | ControlHS</title>
+      </Helmet>
 
-          {/* Botões de Ação */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => refreshData()}
-              disabled={loading}
-              className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg
-                text-gray-700 dark:text-gray-300
-                bg-white dark:bg-[#1f1f1f]
-                border border-gray-300 dark:border-gray-600
-                hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                disabled:opacity-50 disabled:cursor-not-allowed
-                shadow-sm hover:shadow-md
-                transition-all duration-200"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
-              />
-              Atualizar
-            </button>
-
-            <button
-              onClick={handleExportarExcel}
-              disabled={loading || patrimoniosFiltrados.length === 0}
-              className="flex items-center justify-center gap-2 px-4 py-2 
-                bg-gradient-to-r from-green-500 to-emerald-600 
-                text-white font-medium rounded-lg shadow-md
-                hover:from-green-400 hover:to-emerald-500 
-                dark:hover:from-green-600 dark:hover:to-green-500
-                disabled:opacity-50 disabled:cursor-not-allowed
-                transition-all duration-300"
-            >
-              <Download className="w-4 h-4" />
-              Exportar
-            </button>
-
-            {canCreate && (
-              <button
-                onClick={() => setModalMode('create')}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg
-                  text-white 
-                  bg-blue-600 hover:bg-blue-700 
-                  dark:bg-blue-500 dark:hover:bg-blue-600
-                  shadow-sm hover:shadow-md
-                  transition-all duration-200"
-              >
-                <Plus className="w-4 h-4" />
-                Novo Patrimônio
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Cards de KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-        {/* Total de Patrimônios */}
-        <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-700 dark:text-gray-400">
-                Total de Patrimônios
-              </p>
-              <p className="text-3xl font-semibold text-blue-500 dark:text-blue-300 mt-2 tracking-tight">
-                {kpis.total.toLocaleString('pt-BR')}
-              </p>
-            </div>
-            <div className="bg-blue-100/70 dark:bg-blue-900/50 p-3 rounded-full">
-              <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Valor Total */}
-        <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-700 dark:text-gray-400">
-                Valor Total
-              </p>
-              <p className="text-2xl font-bold text-green-600 dark:text-green-400 mt-2">
-                {kpis.valorTotal.toLocaleString('pt-BR', {
-                  style: 'currency',
-                  currency: 'BRL',
-                })}
-              </p>
-            </div>
-            <div className="bg-green-100 dark:bg-green-900/40 p-3 rounded-full">
-              <DollarSign className="w-6 h-6 text-green-600 dark:text-green-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Depreciação Total */}
-        <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-700 dark:text-gray-400">
-                Depreciação Total
-              </p>
-              <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400 mt-2">
-                {kpis.depreciacaoTotal.toLocaleString('pt-BR', {
-                  style: 'currency',
-                  currency: 'BRL',
-                })}
-              </p>
-            </div>
-            <div className="bg-yellow-100 dark:bg-yellow-900/40 p-3 rounded-full">
-              <TrendingUp className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filtros e Busca (fixos) */}
-      <div className="bg-white/95 dark:bg-[#1e1e1e]/95 rounded-xl border border-gray-200 dark:border-[#2d2d2d] p-5 shadow-md transition-colors">
-        {/* Linha de Busca + Botão Limpar Filtros */}
-        <div className="flex flex-nowrap items-center gap-3 mb-4">
-          {/* Campo de Busca */}
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Buscar por nome, descrição ou número de série..."
-              value={buscaLocal}
-              onChange={(e) => setBuscaLocal(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-lg
-                bg-white/95 dark:bg-[#2a2a2a]/95
-                text-gray-900 dark:text-gray-100
-                border border-gray-300 dark:border-[#3a3a3a]
-                placeholder-gray-400 dark:placeholder-gray-500
-                focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                transition-all"
-            />
-          </div>
-
-          {/* Botão Limpar Filtros ao lado do campo */}
-          <button
-            onClick={limparFiltros}
-            title="Limpar filtros"
-            className="flex-shrink-0 flex items-center justify-center w-[48px] h-[42px]
-              rounded-lg border border-gray-300 dark:border-[#3a3a3a]
-              bg-white/95 dark:bg-[#2a2a2a]/95
-              text-gray-600 dark:text-gray-300
-              hover:bg-red-500 hover:text-white dark:hover:bg-red-600
-              transition-all duration-200 shadow-sm hover:shadow-md"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Painel de Filtros fixo */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 pt-3 border-t border-gray-200 dark:border-[#2d2d2d]">
-          {/* Categoria */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Categoria
-            </label>
-            <select
-              value={filtros.categoria}
-              onChange={(e) =>
-                setFiltros({ ...filtros, categoria: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-lg
-                bg-white/95 dark:bg-[#2a2a2a]/95
-                text-gray-900 dark:text-gray-100
-                border border-gray-300 dark:border-[#3a3a3a]
-                focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="todas">Todas</option>
-              {categorias.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Setor */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Setor
-            </label>
-            <select
-              value={filtros.setor}
-              onChange={(e) =>
-                setFiltros({ ...filtros, setor: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-lg
-                bg-white/95 dark:bg-[#2a2a2a]/95
-                text-gray-900 dark:text-gray-100
-                border border-gray-300 dark:border-[#3a3a3a]
-                focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="todos">Todos</option>
-              {setores.map((setor) => (
-                <option key={setor.id} value={setor.id}>
-                  {setor.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Status
-            </label>
-            <select
-              value={filtros.status}
-              onChange={(e) =>
-                setFiltros({ ...filtros, status: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-lg
-                bg-white/95 dark:bg-[#2a2a2a]/95
-                text-gray-900 dark:text-gray-100
-                border border-gray-300 dark:border-[#3a3a3a]
-                focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="todos">Todos</option>
-              <option value="ativo">Ativo</option>
-              <option value="manutencao">Em Manutenção</option>
-              <option value="baixado">Baixado</option>
-            </select>
-          </div>
-
-          {/* Responsável */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Responsável
-            </label>
-            <select
-              value={filtros.responsavel}
-              onChange={(e) =>
-                setFiltros({ ...filtros, responsavel: e.target.value })
-              }
-              disabled={!isAdmin}
-              className="w-full px-3 py-2 rounded-lg
-                bg-white/95 dark:bg-[#2a2a2a]/95
-                text-gray-900 dark:text-gray-100
-                border border-gray-300 dark:border-[#3a3a3a]
-                focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              {isAdmin ? (
-                <>
-                  <option value="todos">Todos os responsáveis</option>
-                  {usuarios.map((usuario) => (
-                    <option key={usuario.id} value={usuario.id}>
-                      {usuario.username}
-                    </option>
-                  ))}
-                </>
-              ) : (
-                <option value={user?.id}>{user?.username}</option>
-              )}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabela */}
-      <div className="bg-white/95 dark:bg-[#1e1e1e]/95 rounded-xl border border-gray-200 dark:border-[#2d2d2d] shadow-md overflow-hidden transition-colors">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-spin" />
-          </div>
-        ) : patrimoniosFiltrados.length > 0 ? (
+      <BarraDeFiltros
+        titulo="Patrimônios"
+        descricao="Todos os bens da empresa, com valor, setor e responsável."
+        busca={filtros.busca}
+        aoBuscar={(busca) => filtrar({ busca })}
+        rotuloDaBusca="Buscar por ID, nome, descrição ou série"
+        podeLimpar={diferentes.length > 0}
+        aoLimpar={() => ir(padrao)}
+        ativosEmMais={ativosEmMais}
+        filtros={
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-[#2a2a2a] border-b border-gray-200 dark:border-[#2d2d2d]">
-                  <tr>
-                    <th
-                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
-                      onClick={() => handleOrdenar('id')}
-                    >
-                      <div className="flex items-center justify-center gap-1">
-                        ID
-                        <OrdenacaoIcon campo="id" />
-                      </div>
-                    </th>
-                    <th
-                      className="px-2 2xl:px-4 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
-                      onClick={() => handleOrdenar('nome')}
-                    >
-                      <div className="flex items-center gap-1">
-                        Nome
-                        <OrdenacaoIcon campo="nome" />
-                      </div>
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Categoria
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Responsável
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Setor
-                    </th>
-                    <th
-                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
-                      onClick={() => handleOrdenar('data_aquisicao')}
-                    >
-                      <div className="flex items-center justify-center gap-1">
-                        Data Aquisição
-                        <OrdenacaoIcon campo="data_aquisicao" />
-                      </div>
-                    </th>
-                    <th
-                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
-                      onClick={() => handleOrdenar('valor_atual')}
-                    >
-                      <div className="flex items-center justify-center gap-1">
-                        Valor Atual
-                        <OrdenacaoIcon campo="valor_atual" />
-                      </div>
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Depreciação
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
-                      Ações
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-gray-200 dark:divide-[#2d2d2d]">
-                  {dadosPaginados.map((patrimonio) => (
-                    <tr
-                      key={patrimonio.id}
-                      className="hover:bg-gray-50 dark:hover:bg-[#2a2a2a] transition-colors"
-                    >
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-gray-900 dark:text-gray-100">
-                        {codigoDoBem(patrimonio.id)}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
-                        {patrimonio.nome}
-                        {patrimonio.numero_serie && (
-                          <span className="block text-xs text-gray-500 dark:text-gray-400">
-                            SN: {patrimonio.numero_serie}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
-                        {getCategoriaNome(patrimonio.categoria_id)}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
-                        {getResponsavelNome(patrimonio.responsavel_id)}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
-                        {getSetorNome(patrimonio.setor_id)}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
-                        {patrimonio.data_aquisicao
-                          ? new Date(
-                              patrimonio.data_aquisicao,
-                            ).toLocaleDateString('pt-BR')
-                          : 'N/A'}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-blue-600 dark:text-blue-400">
-                        {formatCurrency(patrimonio.valor_atual)}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-yellow-600 dark:text-yellow-400">
-                        {formatCurrency(
-                          (patrimonio.valor_aquisicao || 0) -
-                            (patrimonio.valor_atual || 0),
-                        )}
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3 text-center">
-                        <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                            patrimonio.status === 'ativo'
-                              ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400'
-                              : patrimonio.status === 'manutencao'
-                                ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-400'
-                                : 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400'
-                          }`}
-                        >
-                          {getStatusDisplay(patrimonio.status)}
-                        </span>
-                      </td>
-                      <td className="px-2 2xl:px-4 py-3">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => handleView(patrimonio)}
-                            className="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#3a3a3a] transition-colors"
-                            title="Visualizar"
-                          >
-                            <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                          </button>
-
-                          <button
-                            onClick={() => handleGenerateBarcode(patrimonio)}
-                            className="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#3a3a3a] transition-colors"
-                            title="Gerar Código de Barras"
-                          >
-                            <Barcode className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                          </button>
-
-                          {canEdit && (
-                            <button
-                              onClick={() => handleEdit(patrimonio)}
-                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#3a3a3a] transition-colors"
-                              title="Editar"
-                            >
-                              <Edit className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
-                            </button>
-                          )}
-
-                          {canDelete && (
-                            <button
-                              onClick={() => handleDeleteClick(patrimonio)}
-                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#3a3a3a] transition-colors disabled:opacity-50"
-                              title="Excluir"
-                            >
-                              <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <SeletorDaLista
+              rotulo="Categoria"
+              vazio="Todas as categorias"
+              itens={categorias}
+              {...porId('categoria')}
+            />
+            <SeletorDaLista
+              rotulo="Setor"
+              vazio="Todos os setores"
+              itens={setores}
+              {...porId('setor')}
+            />
+            <div>
+              <SelectMenu
+                aria-label="Status"
+                options={OPCOES_DE_STATUS}
+                value={filtros.status}
+                onChange={(status) => filtrar({ status })}
+              />
             </div>
-
-            {/* Paginação */}
-            {totalPaginas > 1 && (
-              <div className="mt-6 pt-4 px-6 pb-4 border-t border-gray-200 dark:border-[#2d2d2d]">
-                {/* Desktop */}
-                <div className="hidden md:flex justify-between items-center text-sm text-gray-600 dark:text-gray-300">
-                  {/* Texto */}
-                  <div>
-                    Mostrando {inicio} a {fim} de {patrimoniosFiltrados.length} registros
-                  </div>
-                  {/* Controles */}
-                  <div className="flex gap-2">
-                    {/* Anterior */}
-                    <button
-                      onClick={() => setPaginaAtual((prev) => Math.max(1, prev - 1))}
-                      disabled={paginaAtual === 1}
-                      className="px-3 py-1 border rounded-lg
-                        bg-white dark:bg-[#1f1f1f]
-                        border-gray-300 dark:border-gray-600
-                        text-gray-700 dark:text-gray-300
-                        hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                        disabled:opacity-50 disabled:cursor-not-allowed
-                        transition-colors"
-                    >
-                      Anterior
-                    </button>
-
-                    {/* Números */}
-                    <div className="flex gap-1">
-                      {paginasVisiveis.map((page) => (
-                        <button
-                          key={page}
-                          onClick={() => setPaginaAtual(page)}
-                          className={`px-3 py-1 border rounded-lg transition-colors
-                            ${
-                              paginaAtual === page
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white dark:bg-[#1f1f1f] border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2a2a2a]'
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Próximo */}
-                    <button
-                      onClick={() =>
-                        setPaginaAtual((prev) => Math.min(totalPaginas, prev + 1))
-                      }
-                      disabled={paginaAtual === totalPaginas}
-                      className="px-3 py-1 border rounded-lg
-                        bg-white dark:bg-[#1f1f1f]
-                        border-gray-300 dark:border-gray-600
-                        text-gray-700 dark:text-gray-300
-                        hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                        disabled:opacity-50 disabled:cursor-not-allowed
-                        transition-colors"
-                    >
-                      Próximo
-                    </button>
-                  </div>
-                </div>
-
-                {/* MOBILE */}
-                <div className="flex flex-col md:hidden items-center mt-3 text-sm text-gray-600 dark:text-gray-300">
-
-                  <div className="mb-2">
-                    Mostrando {inicio} a {fim} de {patrimoniosFiltrados.length} registros
-                  </div>
-
-                  <div className="flex justify-center gap-2 items-center">
-
-                    <button
-                      onClick={() => setPaginaAtual((prev) => Math.max(1, prev - 1))}
-                      disabled={paginaAtual === 1}
-                      className="px-3 py-1 border rounded-lg
-                        bg-white dark:bg-[#1f1f1f]
-                        border-gray-300 dark:border-gray-600
-                        text-gray-700 dark:text-gray-300
-                        hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                        disabled:opacity-50 disabled:cursor-not-allowed
-                        transition-colors"
-                    >
-                      {'<'}
-                    </button>
-
-                    <span
-                      className="px-3 py-1 border rounded-lg
-                        bg-white dark:bg-[#1f1f1f]
-                        text-gray-700 dark:text-gray-300
-                        border-gray-300 dark:border-gray-600"
-                    >
-                      {paginaAtual}
-                    </span>
-
-                    <button
-                      onClick={() =>
-                        setPaginaAtual((prev) => Math.min(totalPaginas, prev + 1))
-                      }
-                      disabled={paginaAtual === totalPaginas}
-                      className="px-3 py-1 border rounded-lg
-                        bg-white dark:bg-[#1f1f1f]
-                        border-gray-300 dark:border-gray-600
-                        text-gray-700 dark:text-gray-300
-                        hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                        disabled:opacity-50 disabled:cursor-not-allowed
-                        transition-colors"
-                    >
-                      {'>'}
-                    </button>
-
-                  </div>
-                </div>
-              </div>
+          </>
+        }
+        maisFiltros={
+          <>
+            <SeletorDaLista
+              rotulo="Responsável"
+              vazio="Todos os responsáveis"
+              itens={pessoas}
+              desabilitado={!veTodos}
+              {...porId('responsavel')}
+            />
+            <Input
+              label="Adquirido de"
+              type="date"
+              className="max-sm:text-base"
+              value={filtros.de}
+              onChange={(e) => filtrar({ de: e.target.value })}
+            />
+            <Input
+              label="Adquirido até"
+              type="date"
+              className="max-sm:text-base"
+              value={filtros.ate}
+              onChange={(e) => filtrar({ ate: e.target.value })}
+            />
+            <SelectMenu
+              label="Personalizado"
+              options={PERSONALIZADOS}
+              value={filtros.especial}
+              onChange={(v) => filtrar({ especial: v as FiltroEspecial })}
+            />
+          </>
+        }
+        acoes={
+          <>
+            <Button
+              variant="ghost"
+              disabled={loading || atualizando}
+              icon={
+                <RefreshCw
+                  size={16}
+                  aria-hidden="true"
+                  className={loading || atualizando ? 'animate-spin' : ''}
+                />
+              }
+              onClick={() => void refreshData()}
+            >
+              Atualizar
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={visiveis.length === 0}
+              icon={<Download size={16} aria-hidden="true" />}
+              onClick={exportar}
+            >
+              Exportar
+            </Button>
+            {podeCriar && (
+              <Button
+                icon={<Plus size={16} aria-hidden="true" />}
+                onClick={() => setJanela({ bem: null })}
+              >
+                Novo patrimônio
+              </Button>
             )}
           </>
-        ) : (
-          <div className="py-12 text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-lg">
-              Nenhum patrimônio encontrado com os filtros selecionados
-            </p>
-            <button
-              onClick={limparFiltros}
-              className="mt-2 px-3 py-1.5 text-sm font-medium rounded-lg
-                text-white bg-blue-600 hover:bg-blue-700
-                dark:bg-blue-500 dark:hover:bg-blue-600
-                shadow-sm hover:shadow-md transition-all duration-200"
-            >
-              Limpar filtros
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Modais */}
-      <PatrimonioModal
-        aberto={modalMode === 'create' || modalMode === 'edit'}
-        bem={modalMode === 'edit' ? patrimonioSelecionado : null}
-        aoFechar={() => {
-          setModalMode(null);
-          setPatrimonioSelecionado(null);
-        }}
-        aoSalvar={() => {
-          setModalMode(null);
-          setPatrimonioSelecionado(null);
-        }}
+        }
       />
 
-      {modalMode === 'view' && (
-        <PatrimonioDetalhes
-          isOpen={true}
-          onClose={() => {
-            setModalMode(null);
-            setPatrimonioSelecionado(null);
-          }}
-          patrimonio={patrimonioSelecionado}
-          onEdit={(p) => {
-            setPatrimonioSelecionado(p);
-            setModalMode('edit');
-          }}
-        />
+      {error ? (
+        <Alert variant="danger">
+          <p>{error}</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-3"
+            onClick={() => void refreshData()}
+          >
+            Tentar novamente
+          </Button>
+        </Alert>
+      ) : loading ? (
+        <div className="py-16">
+          <Carregando />
+        </div>
+      ) : (
+        <>
+          <dl
+            aria-label="Totais"
+            className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-borda bg-surface px-4 py-3 text-sm"
+          >
+            {[
+              ['Bens', totais.total.toLocaleString('pt-BR')],
+              ['Valor atual', emReais(totais.valor)],
+              ['Depreciação', emReais(totais.depreciacao)],
+            ].map(([rotulo, valor]) => (
+              <div key={rotulo} className="flex gap-2">
+                <dt className="text-conteudo-muted">{rotulo}</dt>
+                <dd className="font-semibold tabular-nums text-conteudo-heading">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {visiveis.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-borda-control p-10 text-center text-sm text-conteudo-muted">
+              {diferentes.length > 0
+                ? 'Nenhum patrimônio para mostrar com esses filtros.'
+                : 'Nenhum patrimônio para mostrar.'}
+            </p>
+          ) : (
+            <Card padding="none">
+              <Table>
+                <TableHead>
+                  <tr>
+                    {COLUNAS.map((c) => (
+                      <TableHeaderCell
+                        key={c.rotulo}
+                        className={`px-3 ${c.classe ?? ''}`}
+                        sortable={!!c.campo}
+                        sorted={c.campo === campo ? direcao : null}
+                        onSort={() =>
+                          ir(filtros, c.campo === campo && direcao === 'asc' ? `-${campo}` : c.campo)
+                        }
+                      >
+                        {c.rotulo}
+                      </TableHeaderCell>
+                    ))}
+                  </tr>
+                </TableHead>
+                <TableBody>
+                  {daPagina.map((bem) => (
+                    // Sem `clickable`: o teclado entra pelo link do nome.
+                    <TableRow
+                      key={bem.id}
+                      className="cursor-pointer hover:bg-surface-elevated"
+                      onClick={() => abrirBem(bem)}
+                    >
+                      <TableCell muted className="px-3 tabular-nums">
+                        {mostrarIdDoBem(bem.id)}
+                      </TableCell>
+                      <TableCell className="min-w-48 px-3">
+                        <Link
+                          to={`/patrimonios/${bem.id}`}
+                          state={{ lista: pathname + search }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="break-words font-medium text-conteudo-heading hover:underline"
+                        >
+                          {bem.nome}
+                        </Link>
+                        {bem.numero_serie && (
+                          <span className="block break-all text-xs text-conteudo-muted">
+                            {bem.numero_serie}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-3">
+                        {nomes.categoria.get(bem.categoria_id ?? 0) ?? '—'}
+                      </TableCell>
+                      <TableCell className="px-3">
+                        {nomes.pessoa.get(bem.responsavel_id ?? 0) ?? '—'}
+                      </TableCell>
+                      <TableCell className="px-3">
+                        {nomes.setor.get(bem.setor_id ?? 0) ?? '—'}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 tabular-nums">
+                        {dataPura(bem.data_aquisicao)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 text-right tabular-nums">
+                        {emReais(bem.valor_atual)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 text-right tabular-nums">
+                        {emReais(depreciacaoDe(bem))}
+                      </TableCell>
+                      <TableCell className="px-3">
+                        <SeloDeStatus dominio="patrimonio" status={bem.status ?? 'ativo'} />
+                      </TableCell>
+                      <TableCell className="px-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-end">
+                          <Acao
+                            rotulo={`Etiqueta de ${bem.nome}`}
+                            icone={<Barcode size={16} aria-hidden="true" />}
+                            aoClicar={() =>
+                              baixarEtiqueta(bem).catch((err: Error) => toast.error(err.message))
+                            }
+                          />
+                          {veTodos && (
+                            <Acao
+                              rotulo={`Editar ${bem.nome}`}
+                              icone={<Pencil size={16} aria-hidden="true" />}
+                              aoClicar={() => setJanela({ bem })}
+                            />
+                          )}
+                          {podeExcluir && (
+                            <Acao
+                              rotulo={`Excluir ${bem.nome}`}
+                              icone={
+                                <Trash2
+                                  size={16}
+                                  aria-hidden="true"
+                                  className="text-on-tint-danger"
+                                />
+                              }
+                              aoClicar={() => setAExcluir(bem)}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <Pagination
+                className="p-3"
+                page={pagina}
+                pageSize={POR_PAGINA}
+                total={visiveis.length}
+                itemLabel="bens"
+                onPageChange={(nova) => ir(filtros, undefined, nova)}
+              />
+            </Card>
+          )}
+        </>
       )}
 
+      <PatrimonioModal
+        aberto={janela !== null}
+        bem={janela?.bem ?? null}
+        aoFechar={() => setJanela(null)}
+        aoSalvar={() => setJanela(null)}
+      />
       <ExcluirPatrimonio
-        bem={showDeleteConfirm}
-        aoFechar={() => setShowDeleteConfirm(null)}
-        aoExcluir={() => setShowDeleteConfirm(null)}
+        bem={aExcluir}
+        aoFechar={() => setAExcluir(null)}
+        aoExcluir={() => setAExcluir(null)}
       />
     </div>
   );
-};
+}
 
-export default Patrimonios;
+function Acao({
+  rotulo,
+  icone,
+  aoClicar,
+}: {
+  rotulo: string;
+  icone: React.ReactNode;
+  aoClicar: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      title={rotulo}
+      onClick={aoClicar}
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-conteudo-muted transition-colors hover:bg-surface hover:text-conteudo-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+    >
+      {icone}
+    </button>
+  );
+}

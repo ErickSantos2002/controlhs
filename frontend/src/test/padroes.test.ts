@@ -16,6 +16,7 @@ const MIGRADOS: string[] = [
   'components/AnexosList.tsx',
   'components/AnexosSection.tsx',
   'components/AnexoUpload.tsx',
+  'components/BarraDeFiltros.tsx',
   'components/Carregando.tsx',
   'components/CentralButton.tsx',
   'components/ErrorBoundary.tsx',
@@ -38,6 +39,7 @@ const MIGRADOS: string[] = [
   'pages/Login.tsx',
   'pages/NotFound.tsx',
   'pages/PatrimonioPagina.tsx',
+  'pages/Patrimonios.tsx',
 ];
 
 const PROIBIDOS: [nome: string, padrao: RegExp, exemplo: string][] = [
