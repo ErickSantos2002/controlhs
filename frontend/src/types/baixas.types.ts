@@ -24,6 +24,7 @@ export interface Baixa {
   data_rejeicao?: string;
   motivo_rejeicao?: string;
   observacoes?: string;
+  data_baixa?: string;
   criado_em?: string;
   atualizado_em?: string;
 }

@@ -232,7 +232,7 @@ export type OrdenacaoCampo =
  * Type para exportação Excel
  */
 export interface PatrimonioExportData {
-  ID: number;
+  ID: string;
   Nome: string;
   'Número de Série': string;
   Categoria: string;

@@ -178,31 +178,7 @@ export const TransferenciasProvider: React.FC<{
   // 🆕 CÁLCULO DE STATUS (NOVA LÓGICA)
   // ========================================
 
-  const getTransferenciaStatus = useCallback(
-    (transferencia: Transferencia): TransferenciaStatus => {
-      // ✅ Nova lógica baseada em campos fixos
-      // NÃO compara mais com patrimônio atual
-      
-      // 1. Rejeitada tem prioridade
-      if (transferencia.motivo_rejeicao) {
-        return 'rejeitada';
-      }
-      
-      // 2. Se foi efetivada, está concluída
-      if (transferencia.efetivada) {
-        return 'concluida';
-      }
-      
-      // 3. Se tem aprovador, está aprovada
-      if (transferencia.aprovado_por) {
-        return 'aprovada';
-      }
-      
-      // 4. Caso contrário, pendente
-      return 'pendente';
-    },
-    [] // 🆕 SEM DEPENDÊNCIAS! Não usa mais patrimonios
-  );
+  const getTransferenciaStatus = calcularStatusTransferencia;
 
   // ========================================
   // VERIFICAÇÕES DE PERMISSÃO

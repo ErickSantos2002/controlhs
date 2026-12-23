@@ -19,6 +19,22 @@ export const STATUS = {
     divergencia: { rotulo: 'Divergência', variante: 'warning' },
     conferido: { rotulo: 'Conferido', variante: 'info' },
   },
+  patrimonio: {
+    ativo: { rotulo: 'Ativo', variante: 'success' },
+    manutencao: { rotulo: 'Em manutenção', variante: 'warning' },
+    baixado: { rotulo: 'Baixado', variante: 'muted' },
+  },
+  transferencia: {
+    pendente: { rotulo: 'Pendente', variante: 'warning' },
+    aprovada: { rotulo: 'Aprovada', variante: 'info' },
+    concluida: { rotulo: 'Concluída', variante: 'success' },
+    rejeitada: { rotulo: 'Rejeitada', variante: 'danger' },
+  },
+  baixa: {
+    pendente: { rotulo: 'Pendente', variante: 'warning' },
+    aprovada: { rotulo: 'Aprovada', variante: 'success' },
+    rejeitada: { rotulo: 'Rejeitada', variante: 'danger' },
+  },
 } as const satisfies Record<string, Record<string, Aparencia>>;
 
 interface SeloDeStatusProps {

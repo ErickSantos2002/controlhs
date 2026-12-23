@@ -1,3 +1,4 @@
+import { codigoDoBem } from '../lib/conferencia';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Plus,
@@ -211,7 +212,7 @@ const PatrimoniosContent: React.FC = () => {
     try {
       // Canvas temporário para gerar o código de barras
       const tempCanvas = document.createElement('canvas');
-      JsBarcode(tempCanvas, patrimonio.id.toString(), {
+      JsBarcode(tempCanvas, codigoDoBem(patrimonio.id), {
         format: 'CODE128',
         width: 2,
         height: 80,
@@ -264,7 +265,7 @@ const PatrimoniosContent: React.FC = () => {
         ctx.fillStyle = '#1f2937';
         ctx.font = 'bold 16px Arial';
         ctx.textAlign = 'center';
-        ctx.fillText(`ID: ${patrimonio.id}`, barcodeX + barcodeWidth / 2, barcodeY + barcodeHeight + 25);
+        ctx.fillText(`ID: ${codigoDoBem(patrimonio.id)}`, barcodeX + barcodeWidth / 2, barcodeY + barcodeHeight + 25);
 
         // Borda ao redor do adesivo
         ctx.strokeStyle = '#d1d5db';
@@ -277,7 +278,7 @@ const PatrimoniosContent: React.FC = () => {
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `adesivo_patrimonio_${patrimonio.id}_${patrimonio.nome.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
+            link.download = `adesivo_patrimonio_${codigoDoBem(patrimonio.id)}_${patrimonio.nome.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -333,7 +334,7 @@ const PatrimoniosContent: React.FC = () => {
     }
 
     const dados: PatrimonioExportData[] = patrimoniosFiltrados.map((p) => ({
-      ID: p.id,
+      ID: codigoDoBem(p.id),
       Nome: p.nome,
       'Número de Série': p.numero_serie || '-',
       Categoria: categorias.find((c) => c.id === p.categoria_id)?.nome || '-',
@@ -781,7 +782,7 @@ const PatrimoniosContent: React.FC = () => {
                       className="hover:bg-gray-50 dark:hover:bg-[#2a2a2a] transition-colors"
                     >
                       <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-gray-900 dark:text-gray-100">
-                        {patrimonio.id}
+                        {codigoDoBem(patrimonio.id)}
                       </td>
                       <td className="px-2 2xl:px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
                         {patrimonio.nome}

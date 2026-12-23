@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { TransferenciaAprovar, TransferenciaRejeitar } from '../types/transferencias.types';
+import type { Patrimonio, PatrimonioCreate, PatrimonioUpdate } from '../types/patrimonios.types';
 import type { LogCreate, FiltrosLog } from '../types/logs.types';
 
 const baseURL =
@@ -203,19 +204,34 @@ export async function deleteSetor(id: number) {
 // 🗃️ PATRIMÔNIOS
 // ========================================
 
-export async function listPatrimonios() {
+/**
+ * A API manda o ID do bem como texto ("0001") aqui e como número nas
+ * transferências, baixas e inventários. Vira número já na entrada; para
+ * mostrar, use `mostrarIdDoBem` ou `codigoDoBem`.
+ */
+const comIdNumerico = (bem: any): Patrimonio => ({ ...bem, id: Number(bem.id) });
+
+export async function listPatrimonios(): Promise<Patrimonio[]> {
   const { data } = await api.get('/patrimonios/');
-  return data;
+  return (data ?? []).map(comIdNumerico);
 }
 
-export async function createPatrimonio(payload: any) {
+export async function getPatrimonio(id: number): Promise<Patrimonio> {
+  const { data } = await api.get(`/patrimonios/${id}`);
+  return comIdNumerico(data);
+}
+
+export async function createPatrimonio(payload: PatrimonioCreate): Promise<Patrimonio> {
   const { data } = await api.post('/patrimonios/', payload);
-  return data;
+  return comIdNumerico(data);
 }
 
-export async function updatePatrimonio(id: number, payload: any) {
+export async function updatePatrimonio(
+  id: number,
+  payload: PatrimonioUpdate,
+): Promise<Patrimonio> {
   const { data } = await api.put(`/patrimonios/${id}`, payload);
-  return data;
+  return comIdNumerico(data);
 }
 
 export async function deletePatrimonio(id: number) {

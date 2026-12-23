@@ -1,3 +1,4 @@
+import { mostrarIdDoBem } from '../lib/conferencia';
 import React from 'react';
 import {
   X,
@@ -195,7 +196,7 @@ const PatrimonioDetalhes: React.FC<PatrimonioDetalhesProps> = ({
                     ID do Patrimônio
                   </p>
                   <p className="text-base font-mono text-gray-700 dark:text-gray-300">
-                    #{patrimonio.id}
+                    {mostrarIdDoBem(patrimonio.id)}
                   </p>
                 </div>
               </div>

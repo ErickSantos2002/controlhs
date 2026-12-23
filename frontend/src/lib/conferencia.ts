@@ -10,8 +10,11 @@ export function lerIdDoBem(texto: string): number | null {
   return Number(digitos) || null;
 }
 
-/** O ID como está na etiqueta: `#0123`. */
-export const mostrarIdDoBem = (id: number) => `#${String(id).padStart(4, '0')}`;
+/** O ID como é impresso na etiqueta: `0123`. */
+export const codigoDoBem = (id: number) => String(id).padStart(4, '0');
+
+/** O ID como aparece na tela: `#0123`. */
+export const mostrarIdDoBem = (id: number) => `#${codigoDoBem(id)}`;
 
 export interface Recorte {
   busca: string;

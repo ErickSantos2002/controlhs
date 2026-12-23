@@ -146,7 +146,8 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({
             listUsuarios(),
           ]);
 
-        setPatrimonios(patrimoniosData || []);
+        // O tipo próprio desta tela sai na etapa 5 do redesign.
+        setPatrimonios(patrimoniosData as Patrimonio[]);
         setCategorias(categoriasData || []);
         setSetores(setoresData || []);
         setUsuarios(usuariosData || []);
