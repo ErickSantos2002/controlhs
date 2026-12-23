@@ -106,6 +106,25 @@ describe('Log de Auditoria', () => {
     expect(acoes()).toEqual(['Ação 3']);
   });
 
+  it.each([
+    ['', 3, 'Ação 5'],
+    ['?pagina=2', 3, 'Ação 5'],
+  ])('dois cliques em Próxima antes da resposta (%j) levam à página %i', async (de, fim, linha) => {
+    await abrir(de);
+    const soltar: (() => void)[] = [];
+    api.mockImplementation(
+      (p) => new Promise((r) => soltar.push(() => void servir(p).then(r))),
+    );
+    await clicar('Próxima');
+    if (!botao('Próxima').disabled) await clicar('Próxima');
+    expect(new URLSearchParams(local.search).get('pagina')).toBe(String(fim));
+    // A mais nova responde primeiro; as atrasadas não podem desfazê-la.
+    for (const responder of soltar.reverse()) await act(async () => responder());
+    await assentar();
+    expect(acoes()[0]).toBe(linha);
+    expect(botao('Próxima').disabled).toBe(true);
+  });
+
   it('vazio com e sem busca', async () => {
     api.mockResolvedValue({ total: 0, logs: [] });
     await abrir();

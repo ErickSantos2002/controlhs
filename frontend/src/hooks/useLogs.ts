@@ -18,8 +18,8 @@ interface Estado {
 const VAZIO: Estado = { pedido: null, logs: [], total: 0, pagina: 1, buscando: true, erro: null };
 
 /**
- * Uma página do log, buscada no servidor. `pagina` na resposta é a que está na
- * tela: pedir uma que não existe traz a última.
+ * Uma página do log, buscada no servidor. Pedir uma que não existe traz a
+ * última, e é ela que volta em `pagina`.
  */
 export function useLogs(busca: string, pagina: number) {
   const [estado, setEstado] = useState(VAZIO);
@@ -27,9 +27,10 @@ export function useLogs(busca: string, pagina: number) {
   const rodada = useRef(0);
   const naTela = useRef<string | null>(null);
 
+  const pedido = JSON.stringify([busca, pagina]);
+
   const atualizar = useCallback(async () => {
     const minha = ++rodada.current;
-    const pedido = JSON.stringify([busca, pagina]);
     const ler = (p: number) =>
       listLogs({
         skip: (p - 1) * LOGS_POR_PAGINA,
@@ -69,7 +70,7 @@ export function useLogs(busca: string, pagina: number) {
         erro: mensagemDeErro(err, 'Não foi possível carregar o log. Verifique sua conexão.'),
       });
     }
-  }, [busca, pagina]);
+  }, [busca, pagina, pedido]);
 
   useEffect(() => {
     void atualizar();
@@ -77,10 +78,13 @@ export function useLogs(busca: string, pagina: number) {
     return () => void rodada.current++;
   }, [atualizar]);
 
+  const ultima = Math.max(1, Math.ceil(estado.total / LOGS_POR_PAGINA));
   return {
     logs: estado.logs,
     total: estado.total,
-    pagina: estado.pagina,
+    // Enquanto a nova não chega, vale a pedida: o segundo clique parte dela.
+    pagina:
+      estado.pedido === pedido ? estado.pagina : Math.min(Math.max(1, pagina), ultima),
     carregando: estado.pedido === null && estado.erro === null,
     atualizando: estado.pedido !== null && estado.buscando,
     erro: estado.erro,
