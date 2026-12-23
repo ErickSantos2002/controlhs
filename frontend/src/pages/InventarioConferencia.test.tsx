@@ -172,6 +172,56 @@ describe('leitor de etiqueta', () => {
     expect(caixa.querySelector('textarea')!.value).toBe('outra sala');
   });
 
+  it('com observação escrita e não salva, marcar não avança', async () => {
+    await abrir();
+    await ler('0012');
+    await clicar('Observação', linha('Mesa'));
+    await escrever(caixa.querySelector('textarea')!, 'riscado');
+    await clicar('Encontrado', linha('Mesa'));
+    expect(nomes()).toEqual(['Mesa']);
+    expect(caixa.querySelector('textarea')!.value).toBe('riscado');
+    expect(caixa.querySelector('[data-nao-salvos]')).toBeNull();
+
+    await clicar('Próximo');
+    expect(caixa.querySelector('[data-nao-salvos]')).not.toBeNull();
+    await escrever(campo(), 'note');
+    expect(caixa.querySelector('[data-nao-salvos]')!.textContent).toContain('#0012 Mesa');
+  });
+
+  it('Divergência que não gravou não some ao salvar a observação', async () => {
+    await abrir();
+    await ler('0012');
+    api.atualizarItemInventario.mockRejectedValueOnce(new Error('rede'));
+    await clicar('Divergência', linha('Mesa'));
+    await escrever(caixa.querySelector('textarea')!, 'outra sala');
+    await clicar('Salvar');
+    expect(nomes()).toEqual(['Mesa']);
+    expect(caixa.querySelector('[data-falhas]')!.textContent).toContain('#0012 Mesa: Divergência');
+  });
+
+  it('observação que grava tarde não apaga a leitura seguinte', async () => {
+    await abrir();
+    await ler('0012');
+    await clicar('Divergência', linha('Mesa'));
+    await escrever(caixa.querySelector('textarea')!, 'outra sala');
+    let responder!: (v: unknown) => void;
+    api.atualizarItemInventario.mockReturnValueOnce(new Promise((r) => (responder = r)));
+    await clicar('Salvar');
+    await ler('0030');
+    await act(async () => responder({ ...itens[0], situacao: 'divergencia', observacoes: 'outra sala' }));
+    await assentar();
+    expect(campo().value).toBe('0030');
+    expect(nomes()).toEqual(['Notebook']);
+  });
+
+  it('"Próximo" não deixa caixa de observação vazia aberta', async () => {
+    await abrir();
+    await ler('0012');
+    await clicar('Divergência', linha('Mesa'));
+    await clicar('Próximo');
+    expect(caixa.querySelector('textarea')).toBeNull();
+  });
+
   it('bem de fora da sessão avisa, mesmo que o número esteja numa série', async () => {
     await abrir();
     await ler('0999');
@@ -227,6 +277,17 @@ describe('lista', () => {
     expect(aviso()).toBeNull();
   });
 
+  it('desistir da observação que falhou tira o aviso', async () => {
+    await abrir();
+    await clicar('Observação', linha('Mesa'));
+    await escrever(caixa.querySelector('textarea')!, 'riscada');
+    api.atualizarItemInventario.mockRejectedValueOnce(new Error('rede'));
+    await clicar('Salvar');
+    expect(caixa.querySelector('[data-falhas]')!.textContent).toContain('#0012 Mesa: observação');
+    await clicar('Cancelar');
+    expect(caixa.querySelector('[data-falhas]')).toBeNull();
+  });
+
   it('o rascunho da observação sobrevive à busca', async () => {
     await abrir();
     await clicar('Observação', linha('Mesa'));
@@ -266,6 +327,14 @@ describe('finalizar e cancelar', () => {
     await clicar('Finalizar inventário', janela());
     expect(api.finalizarInventario).toHaveBeenCalledWith(1, { observacoes_finais: 'tudo certo' });
     expect(caixa.textContent).toContain('lista de inventários');
+  });
+
+  it('ao abrir a janela, conta o que outra pessoa já conferiu', async () => {
+    await abrir();
+    itens = itens.map((i) => ({ ...i, situacao: 'encontrado' as const }));
+    await clicar('Finalizar');
+    expect(janela().textContent).not.toContain('pendente');
+    expect(caixa.textContent).toContain('3 itens · 3 com resposta');
   });
 
   it('um pendente só, e falha mantém a janela', async () => {

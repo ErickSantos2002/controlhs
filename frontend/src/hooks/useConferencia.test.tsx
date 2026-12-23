@@ -112,7 +112,7 @@ describe('marcar', () => {
     expect(doItem(12)).toEqual(antes);
     expect(doItem(30).situacao).toBe('conferido');
     expect(c.numeros).toMatchObject({ encontrados: 0, conferidos: 1, pendentes: 1 });
-    expect([...c.falhas]).toEqual([1012]);
+    expect([...c.falhas]).toEqual([[1012, { situacao: 'encontrado' }]]);
     expect(toast.error).toHaveBeenCalledWith('Não gravou: #0012 Mesa. Só em andamento', {
       duration: 8000,
     });
@@ -133,6 +133,26 @@ describe('marcar', () => {
       expect(await c.marcar(1012, 'conferido')).toBe(false);
     });
     expect(api.atualizarItemInventario).toHaveBeenCalledTimes(1);
+  });
+
+  it('a falha só sai quando o mesmo campo grava', async () => {
+    await abrir();
+    api.atualizarItemInventario.mockRejectedValueOnce(new Error('rede'));
+    await act(async () => void (await c.marcar(1012, 'divergencia')));
+    api.atualizarItemInventario.mockResolvedValueOnce(item(12, 'Mesa', { observacoes: 'x' }));
+    await act(async () => void (await c.salvarObservacao(1012, 'x')));
+    expect(c.falhas.get(1012)).toEqual({ situacao: 'divergencia' });
+  });
+
+  it('depois de uma falha, a situação que a tela mostra é gravada de novo', async () => {
+    // A resposta pode ter se perdido depois de o servidor gravar.
+    await abrir();
+    api.atualizarItemInventario.mockRejectedValueOnce(new Error('rede'));
+    await act(async () => void (await c.marcar(1012, 'encontrado')));
+    api.atualizarItemInventario.mockResolvedValueOnce(item(12, 'Mesa'));
+    await act(async () => void (await c.marcar(1012, 'pendente')));
+    expect(api.atualizarItemInventario).toHaveBeenLastCalledWith(1, 1012, { situacao: 'pendente' });
+    expect(c.falhas.size).toBe(0);
   });
 
   it('as funções não mudam entre desenhos', async () => {

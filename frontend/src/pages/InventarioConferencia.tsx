@@ -1,4 +1,12 @@
-import { useCallback, useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet';
@@ -12,7 +20,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useConferencia } from '../hooks/useConferencia';
 import { lerIdDoBem, mostrarIdDoBem, recortarItens, type Recorte } from '../lib/conferencia';
 import { plural } from '../lib/utils';
-import type { ItemInventario, SituacaoItem } from '../types/inventarios.types';
+import type { ItemInventario, ItemInventarioUpdate, SituacaoItem } from '../types/inventarios.types';
 
 const SITUACOES = [
   { value: 'todos', label: 'Todas as situações' },
@@ -24,6 +32,18 @@ const NENHUM: ReadonlySet<number> = new Set();
 const nomeDoBem = (item: ItemInventario) =>
   `${mostrarIdDoBem(item.patrimonio_id)} ${item.patrimonio?.nome ?? ''}`.trim();
 
+/** O que não gravou, para o aviso: "Divergência", "observação" ou os dois. */
+const oQueFalhou = ({ situacao, observacoes }: ItemInventarioUpdate) =>
+  [
+    situacao && STATUS.itemInventario[situacao].rotulo,
+    observacoes !== undefined && 'observação',
+  ]
+    .filter(Boolean)
+    .join(' e ');
+
+const mudou = (item: ItemInventario, rascunho: string | undefined) =>
+  rascunho !== undefined && rascunho.trim() !== (item.observacoes ?? '');
+
 /** A `key` faz cada sessão começar do zero ao trocar de endereço. */
 export default function InventarioConferencia() {
   const { id } = useParams();
@@ -34,7 +54,8 @@ function Conferencia({ id }: { id: number }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const conferencia = useConferencia(id);
-  const { inventario, numeros, gravando, falhas, marcar, salvarObservacao } = conferencia;
+  const { inventario, numeros, gravando, falhas, marcar, salvarObservacao, esquecerObservacao } =
+    conferencia;
 
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState<Recorte['situacao']>('todos');
@@ -42,6 +63,8 @@ function Conferencia({ id }: { id: number }) {
   const [foraDaSessao, setForaDaSessao] = useState<number | null>(null);
   const [fixados, setFixados] = useState(NENHUM);
   const [rascunhos, setRascunhos] = useState<Record<number, string>>({});
+  /** Bens deixados para trás, no "Próximo", com observação por salvar. */
+  const [deixados, setDeixados] = useState(NENHUM);
   const [janela, setJanela] = useState<'finalizar' | 'cancelar' | null>(null);
   const [observacaoFinal, setObservacaoFinal] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -54,6 +77,12 @@ function Conferencia({ id }: { id: number }) {
     () => recortarItens(itens, { busca: buscaDaLista, situacao, bemLido, fixados }),
     [itens, buscaDaLista, situacao, bemLido, fixados],
   );
+
+  // O valor de agora, para quem termina depois de uma espera.
+  const atual = useRef({ bemLido, rascunhos, falhas });
+  useLayoutEffect(() => {
+    atual.current = { bemLido, rascunhos, falhas };
+  });
 
   const buscar = useCallback((texto: string) => {
     setBusca(texto);
@@ -86,11 +115,15 @@ function Conferencia({ id }: { id: number }) {
     campo.current?.select();
   };
 
-  const aoRascunhar = useCallback((itemId: number, texto: string | undefined) => {
-    setRascunhos(({ [itemId]: _anterior, ...outros }) =>
-      texto === undefined ? outros : { ...outros, [itemId]: texto },
-    );
-  }, []);
+  const aoRascunhar = useCallback(
+    (itemId: number, texto: string | undefined) => {
+      setRascunhos(({ [itemId]: _anterior, ...outros }) =>
+        texto === undefined ? outros : { ...outros, [itemId]: texto },
+      );
+      if (texto === undefined) esquecerObservacao(itemId);
+    },
+    [esquecerObservacao],
+  );
 
   const aoMarcar = useCallback(
     (item: ItemInventario, nova: SituacaoItem) => {
@@ -98,11 +131,15 @@ function Conferencia({ id }: { id: number }) {
       setFixados((s) => new Set(s).add(item.id));
       if (nova === 'divergencia') {
         setRascunhos((r) => ({ [item.id]: item.observacoes ?? '', ...r }));
-      } else if (bemLido !== null) {
+      } else if (
+        atual.current.bemLido === item.patrimonio_id &&
+        // Escreveu e não salvou: avançar esconderia o texto.
+        !mudou(item, atual.current.rascunhos[item.id])
+      ) {
         avancar();
       }
     },
-    [marcar, bemLido, avancar],
+    [marcar, avancar],
   );
 
   const aoSalvarObservacao = useCallback(
@@ -114,9 +151,12 @@ function Conferencia({ id }: { id: number }) {
         const { [item.id]: _salvo, ...outros } = r;
         return outros;
       });
-      if (bemLido === item.patrimonio_id) avancar();
+      // Só avança se ainda está neste bem (pode já ter lido outro) e se a
+      // situação dele gravou.
+      const { bemLido: lido, falhas: pendentes } = atual.current;
+      if (lido === item.patrimonio_id && !pendentes.get(item.id)?.situacao) avancar();
     },
-    [salvarObservacao, bemLido, avancar],
+    [salvarObservacao, avancar],
   );
 
   if (conferencia.carregando) return <Carregando />;
@@ -135,11 +175,20 @@ function Conferencia({ id }: { id: number }) {
     aberta && ['administrador', 'gerente'].includes(user?.role?.toLowerCase() ?? '');
   const respondidos = numeros.total_itens - numeros.pendentes;
   const naoGravados = itens.filter((i) => falhas.has(i.id));
-  const naoSalvos = itens.filter(
-    (i) => rascunhos[i.id] !== undefined && rascunhos[i.id].trim() !== (i.observacoes ?? ''),
-  );
-  const lidoComDivergencia =
-    podeEditar && itens.some((i) => i.patrimonio_id === bemLido && i.situacao === 'divergencia');
+  const naoSalvos = itens.filter((i) => mudou(i, rascunhos[i.id]));
+  // Na tela, a caixa aberta já mostra o texto; o aviso é para o que ficou longe.
+  const esquecidos = naoSalvos.filter((i) => deixados.has(i.id) || !visiveis.includes(i));
+  const lido = itens.find((i) => i.patrimonio_id === bemLido);
+  const esperaProximo =
+    podeEditar && lido && (lido.situacao === 'divergencia' || rascunhos[lido.id] !== undefined);
+
+  const proximo = () => {
+    if (lido) {
+      if (mudou(lido, rascunhos[lido.id])) setDeixados((s) => new Set(s).add(lido.id));
+      else aoRascunhar(lido.id, undefined);
+    }
+    avancar();
+  };
 
   const encerrar = async () => {
     setOcupado(true);
@@ -194,7 +243,10 @@ function Conferencia({ id }: { id: number }) {
             <Button
               className="min-h-11"
               disabled={gravando.size > 0}
-              onClick={() => setJanela('finalizar')}
+              onClick={() => {
+                setJanela('finalizar');
+                void conferencia.atualizar();
+              }}
             >
               Finalizar
             </Button>
@@ -245,6 +297,20 @@ function Conferencia({ id }: { id: number }) {
             <ul>
               {naoGravados.map((i) => (
                 <li key={i.id} className="break-words">
+                  {nomeDoBem(i)}: {oQueFalhou(falhas.get(i.id)!)}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+
+      {esquecidos.length > 0 && (
+        <div data-nao-salvos>
+          <Alert variant="warning" title="Observação escrita e não salva em:">
+            <ul>
+              {esquecidos.map((i) => (
+                <li key={i.id} className="break-words">
                   {nomeDoBem(i)}
                 </li>
               ))}
@@ -262,7 +328,8 @@ function Conferencia({ id }: { id: number }) {
             placeholder="ID, nome ou série"
             enterKeyHint="search"
             autoComplete="off"
-            className="min-h-11"
+            // 16px no celular: abaixo disso o iPhone dá zoom ao focar o campo.
+            className="min-h-11 max-sm:text-base"
             value={busca}
             onChange={(e) => buscar(e.target.value)}
           />
@@ -298,8 +365,8 @@ function Conferencia({ id }: { id: number }) {
             />
           ))}
         </ul>
-        {lidoComDivergencia && (
-          <Button variant="secondary" fullWidth className="min-h-11" onClick={avancar}>
+        {esperaProximo && (
+          <Button variant="secondary" fullWidth className="min-h-11" onClick={proximo}>
             Próximo
           </Button>
         )}

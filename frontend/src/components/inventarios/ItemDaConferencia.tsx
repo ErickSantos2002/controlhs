@@ -134,6 +134,7 @@ export const ItemDaConferencia = memo(function ItemDaConferencia({
             ref={campo}
             label="Observação"
             rows={2}
+            className="max-sm:text-base"
             value={rascunho}
             onChange={(e) => aoRascunhar(item.id, e.target.value)}
           />
