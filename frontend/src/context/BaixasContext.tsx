@@ -6,29 +6,22 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
+import { useCarga } from '../hooks/useCarga';
+import { AuthContext } from './AuthContext';
+import { usePatrimonios } from './PatrimoniosContext';
 import {
   listBaixas,
   createBaixa as apiCreateBaixa,
   aprovarBaixa as apiAprovarBaixa,
   rejeitarBaixa as apiRejeitarBaixa,
-  updatePatrimonio,
-  listPatrimonios,
-  listCategorias,
-  listSetores,
-  listUsuarios,
   createLog,
 } from '../services/controlapi';
 import type {
   Baixa,
   BaixaCreate,
-  BaixaUpdate,
   BaixaStatus,
   BaixaComStatus,
   BaixasKPIs,
-  Patrimonio,
-  Categoria,
-  Setor,
-  Usuario,
   FiltrosBaixa,
   OrdenacaoBaixa,
   BaixasContextData,
@@ -41,8 +34,9 @@ import { calcularStatusBaixa } from '../types/baixas.types';
 
 const BaixasContext = createContext<BaixasContextData | undefined>(undefined);
 
-// Cache configuration
-const CACHE_EXPIRY_TIME = 5 * 60 * 1000; // 5 minutos
+const ORDEM_PADRAO: OrdenacaoBaixa = { campo: 'id', direcao: 'desc' };
+const VAZIO: Baixa[] = [];
+const buscar = async (): Promise<Baixa[]> => (await listBaixas()) || [];
 
 // Funções auxiliares para obter dados do localStorage
 const getUserRoleFromStorage = (): string => {
@@ -120,14 +114,12 @@ export const BaixasProvider: React.FC<{
   // ESTADOS PRINCIPAIS
   // ========================================
 
-  const [baixas, setBaixas] = useState<Baixa[]>([]);
-  const [patrimonios, setPatrimonios] = useState<Patrimonio[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [setores, setSetores] = useState<Setor[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastFetch, setLastFetch] = useState<number>(0);
+  const { user } = useContext(AuthContext);
+  const { dados: baixas, aplicar, ...carga } = useCarga(buscar, VAZIO);
+
+  // Bens, categorias, setores e usuários são os mesmos da tela de Patrimônios.
+  const bens = usePatrimonios();
+  const { patrimonios, categorias, setores, usuarios, refreshData: recarregarBens } = bens;
 
   // ========================================
   // FILTROS E ORDENAÇÃO
@@ -135,10 +127,15 @@ export const BaixasProvider: React.FC<{
 
   const [filtros, setFiltros] = useState<FiltrosBaixa>(getInitialFilters());
 
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoBaixa>({
-    campo: 'id',
-    direcao: 'desc',
-  });
+  const [ordenacao, setOrdenacao] = useState<OrdenacaoBaixa>(ORDEM_PADRAO);
+
+  const restaurarFiltros = useCallback(() => {
+    setFiltros(getInitialFilters());
+    setOrdenacao(ORDEM_PADRAO);
+  }, []);
+
+  // O provider monta antes do login: o filtro do perfil só existe depois dele.
+  useEffect(restaurarFiltros, [restaurarFiltros, user?.id, user?.role]);
 
   // ========================================
   // INFORMAÇÕES DO USUÁRIO LOGADO
@@ -189,247 +186,58 @@ export const BaixasProvider: React.FC<{
   );
 
   // ========================================
-  // FETCH DE DADOS
+  // GRAVAÇÕES
   // ========================================
 
-  const fetchData = useCallback(
-    async (forceRefresh = false) => {
-      // Verifica se precisa atualizar (cache expirado ou forceRefresh)
-      const now = Date.now();
-      if (!forceRefresh && lastFetch && now - lastFetch < CACHE_EXPIRY_TIME) {
-        return; // Usa cache existente
-      }
+  // Falha sobe para quem chamou, que a mostra perto do que a pessoa fez.
 
-      setLoading(true);
-      setError(null);
-
-      try {
-        // Busca dados em paralelo para melhor performance
-        const [
-          baixasData,
-          patrimoniosData,
-          categoriasData,
-          setoresData,
-          usuariosData,
-        ] = await Promise.all([
-          listBaixas(),
-          listPatrimonios(),
-          listCategorias(),
-          listSetores(),
-          listUsuarios(),
-        ]);
-
-        setBaixas(baixasData || []);
-        setPatrimonios(patrimoniosData || []);
-        setCategorias(categoriasData || []);
-        setSetores(setoresData || []);
-        setUsuarios(usuariosData || []);
-        setLastFetch(now);
-      } catch (err: any) {
-        console.error('Erro ao carregar dados:', err);
-        setError(
-          err.response?.data?.detail ||
-            'Não foi possível carregar os dados. Verifique sua conexão.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [lastFetch],
-  );
-
-  // Carrega dados iniciais
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  // ========================================
-  // FUNÇÕES CRUD
-  // ========================================
-
-  const createBaixa = useCallback(async (data: BaixaCreate): Promise<void> => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const novaBaixa = await apiCreateBaixa(data);
-      setBaixas((prev) => [...prev, novaBaixa]);
-
-      // Log de auditoria
+  const createBaixa = useCallback(
+    async (data: BaixaCreate): Promise<void> => {
+      const nova: Baixa = await apiCreateBaixa(data);
+      aplicar((lista) => [...lista, nova]);
       await createLog({
         acao: 'criar_baixa',
         entidade: 'baixa',
-        entidade_id: novaBaixa.id,
-        detalhes: {
-          patrimonio_id: data.patrimonio_id,
-          tipo: data.tipo,
-          motivo: data.motivo,
-        },
+        entidade_id: nova.id,
+        detalhes: { patrimonio_id: data.patrimonio_id, tipo: data.tipo, motivo: data.motivo },
       });
-
-      console.log('Baixa registrada com sucesso!');
-    } catch (err: any) {
-      console.error('Erro ao criar baixa:', err);
-      setError(err.response?.data?.detail || 'Erro ao registrar baixa');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const updateBaixa = useCallback(
-    async (id: number, data: BaixaUpdate): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Atualiza localmente (API não implementada ainda)
-        setBaixas((prev) =>
-          prev.map((b) => (b.id === id ? { ...b, ...data } : b)),
-        );
-
-        console.log('Baixa atualizada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao atualizar baixa:', err);
-        setError(err.response?.data?.detail || 'Erro ao atualizar baixa');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
     },
-    [],
+    [aplicar],
   );
 
-  const deleteBaixa = useCallback(async (id: number): Promise<void> => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // API não implementada ainda - apenas remove localmente
-      setBaixas((prev) => prev.filter((b) => b.id !== id));
-
-      // Log de auditoria
-      await createLog({
-        acao: 'excluir_baixa',
-        entidade: 'baixa',
-        entidade_id: id,
-        detalhes: {},
-      });
-
-      console.log('Baixa excluída com sucesso!');
-    } catch (err: any) {
-      console.error('Erro ao excluir baixa:', err);
-      setError(err.response?.data?.detail || 'Erro ao excluir baixa');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // ========================================
-  // FUNÇÕES ESPECIAIS DE APROVAÇÃO
-  // ========================================
+  const trocar = useCallback(
+    (nova: Baixa) => aplicar((lista) => lista.map((b) => (b.id === nova.id ? nova : b))),
+    [aplicar],
+  );
 
   const aprovarBaixa = useCallback(
     async (id: number, observacoes?: string): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Encontra a baixa para pegar o patrimonio_id
-        const baixa = baixas.find((b) => b.id === id);
-        if (!baixa) {
-          throw new Error('Baixa não encontrada');
-        }
-
-        // Chama a API para aprovar a baixa
-        const baixaAprovada = await apiAprovarBaixa(id, {
-          observacoes: observacoes || undefined,
-        });
-
-        // Atualiza o patrimônio para status "baixado"
-        await updatePatrimonio(baixa.patrimonio_id, {
-          status: 'baixado',
-        });
-
-        // Atualiza a lista de baixas localmente
-        setBaixas((prev) =>
-          prev.map((b) => (b.id === id ? baixaAprovada : b)),
-        );
-
-        // Atualiza a lista de patrimônios localmente
-        setPatrimonios((prev) =>
-          prev.map((p) =>
-            p.id === baixa.patrimonio_id ? { ...p, status: 'baixado' } : p,
-          ),
-        );
-
-        // Log de auditoria
-        await createLog({
-          acao: 'aprovar_baixa',
-          entidade: 'baixa',
-          entidade_id: id,
-          detalhes: {
-            patrimonio_id: baixa.patrimonio_id,
-            observacoes: observacoes,
-          },
-        });
-
-        console.log('Baixa aprovada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao aprovar baixa:', err);
-        setError(err.response?.data?.detail || 'Erro ao aprovar baixa');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+      const aprovada: Baixa = await apiAprovarBaixa(id, { observacoes: observacoes || undefined });
+      trocar(aprovada);
+      // A própria API marca o bem como baixado; aqui só se busca de novo.
+      await recarregarBens();
+      await createLog({
+        acao: 'aprovar_baixa',
+        entidade: 'baixa',
+        entidade_id: id,
+        detalhes: { patrimonio_id: aprovada.patrimonio_id, observacoes },
+      });
     },
-    [baixas],
+    [trocar, recarregarBens],
   );
 
   const rejeitarBaixa = useCallback(
     async (id: number, motivo: string): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Encontra a baixa para pegar o patrimonio_id
-        const baixa = baixas.find((b) => b.id === id);
-        if (!baixa) {
-          throw new Error('Baixa não encontrada');
-        }
-
-        // Chama a API para rejeitar a baixa
-        const baixaRejeitada = await apiRejeitarBaixa(id, {
-          motivo_rejeicao: motivo,
-        });
-
-        // Atualiza a lista de baixas localmente (marca como rejeitada)
-        setBaixas((prev) =>
-          prev.map((b) => (b.id === id ? baixaRejeitada : b)),
-        );
-
-        // Log de auditoria
-        await createLog({
-          acao: 'rejeitar_baixa',
-          entidade: 'baixa',
-          entidade_id: id,
-          detalhes: {
-            patrimonio_id: baixa.patrimonio_id,
-            motivo_rejeicao: motivo,
-          },
-        });
-
-        console.log('Baixa rejeitada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao rejeitar baixa:', err);
-        setError(err.response?.data?.detail || 'Erro ao rejeitar baixa');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+      const rejeitada: Baixa = await apiRejeitarBaixa(id, { motivo_rejeicao: motivo });
+      trocar(rejeitada);
+      await createLog({
+        acao: 'rejeitar_baixa',
+        entidade: 'baixa',
+        entidade_id: id,
+        detalhes: { patrimonio_id: rejeitada.patrimonio_id, motivo_rejeicao: motivo },
+      });
     },
-    [baixas],
+    [trocar],
   );
 
   // ========================================
@@ -615,12 +423,14 @@ export const BaixasProvider: React.FC<{
     // Filtros e Ordenação
     filtros,
     setFiltros,
+    restaurarFiltros,
     ordenacao,
     setOrdenacao,
 
     // Estados
-    loading,
-    error,
+    loading: carga.carregando || bens.loading,
+    atualizando: carga.atualizando || bens.atualizando,
+    error: carga.erro ?? bens.error,
 
     // Dados computados
     baixasFiltradas,
@@ -628,8 +438,6 @@ export const BaixasProvider: React.FC<{
 
     // Funções CRUD
     createBaixa,
-    updateBaixa,
-    deleteBaixa,
 
     // Funções especiais
     aprovarBaixa,
@@ -640,7 +448,8 @@ export const BaixasProvider: React.FC<{
     podeAprovar,
 
     // Atualização
-    refreshData: () => fetchData(true),
+    refreshData: async () => void (await Promise.all([carga.recarregar(), recarregarBens()])),
+    atualizar: async () => void (await Promise.all([carga.atualizar(), bens.atualizar()])),
   };
 
   return (

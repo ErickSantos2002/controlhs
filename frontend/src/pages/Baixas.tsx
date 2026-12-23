@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect } from 'react';
+import toast from 'react-hot-toast';
 import {
   Plus,
   Download,
@@ -15,7 +16,7 @@ import {
   Clock,
   CheckCircle,
 } from 'lucide-react';
-import { BaixasProvider, useBaixas } from '../context/BaixasContext';
+import { useBaixas } from '../context/BaixasContext';
 import BaixaModal from '../components/BaixaModal';
 import BaixaDetalhes from '../components/BaixaDetalhes';
 import { useAuth } from '../hooks/useAuth';
@@ -32,7 +33,7 @@ import {
 // COMPONENTE INTERNO COM LÓGICA
 // ========================================
 
-const BaixasContent: React.FC = () => {
+const Baixas: React.FC = () => {
   const { user } = useAuth();
   const {
     baixasFiltradas,
@@ -49,7 +50,18 @@ const BaixasContent: React.FC = () => {
     aprovarBaixa,
     rejeitarBaixa,
     refreshData,
+    atualizando,
+    atualizar,
+    restaurarFiltros,
   } = useBaixas();
+
+  // Dado e filtro são compartilhados: ao entrar, volta ao filtro do perfil e
+  // busca de novo por trás.
+  useLayoutEffect(() => {
+    restaurarFiltros();
+    void atualizar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ========================================
   // ESTADOS LOCAIS
@@ -76,7 +88,7 @@ const BaixasContent: React.FC = () => {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setFiltros({ ...filtros, busca: buscaLocal });
+      setFiltros((atuais) => ({ ...atuais, busca: buscaLocal }));
       setPaginaAtual(1);
     }, 300);
     return () => clearTimeout(timer);
@@ -131,6 +143,7 @@ const BaixasContent: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao aprovar baixa:', err);
+      toast.error((err as any)?.response?.data?.detail || 'Não foi possível aprovar a baixa.');
     }
   };
 
@@ -143,6 +156,7 @@ const BaixasContent: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao rejeitar baixa:', err);
+      toast.error((err as any)?.response?.data?.detail || 'Não foi possível rejeitar a baixa.');
     }
   };
 
@@ -231,7 +245,7 @@ const BaixasContent: React.FC = () => {
             {/* Atualizar */}
             <button
               onClick={() => refreshData()}
-              disabled={loading}
+              disabled={loading || atualizando}
               className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg
                 text-gray-700 dark:text-gray-300
                 bg-white dark:bg-[#1f1f1f]
@@ -241,7 +255,7 @@ const BaixasContent: React.FC = () => {
                 shadow-sm hover:shadow-md
                 transition-all duration-200"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading || atualizando ? 'animate-spin' : ''}`} />
               Atualizar
             </button>
 
@@ -712,18 +726,6 @@ const BaixasContent: React.FC = () => {
         onRejeitar={handleRejeitar}
       />
     </div>
-  );
-};
-
-// ========================================
-// COMPONENTE WRAPPER COM PROVIDER
-// ========================================
-
-const Baixas: React.FC = () => {
-  return (
-    <BaixasProvider>
-      <BaixasContent />
-    </BaixasProvider>
   );
 };
 

@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
+import toast from 'react-hot-toast';
 import {
   Plus,
   Download,
@@ -19,10 +20,7 @@ import {
   XCircle,
   ArrowRight,
 } from 'lucide-react';
-import {
-  TransferenciasProvider,
-  useTransferencias,
-} from '../context/TransferenciasContext';
+import { useTransferencias } from '../context/TransferenciasContext';
 import TransferenciaModal from '../components/TransferenciaModal';
 import TransferenciaDetalhes from '../components/TransferenciaDetalhes';
 import TransferenciaAprovacao from '../components/TransferenciaAprovacao';
@@ -43,7 +41,7 @@ import {
 // COMPONENTE INTERNO COM LÓGICA
 // ========================================
 
-const TransferenciasContent: React.FC = () => {
+const Transferencias: React.FC = () => {
   const { user } = useAuth();
   const {
     transferenciasFiltradas,
@@ -62,7 +60,18 @@ const TransferenciasContent: React.FC = () => {
     deleteTransferencia,
     efetivarTransferencia,
     refreshData,
+    atualizando,
+    atualizar,
+    restaurarFiltros,
   } = useTransferencias();
+
+  // Dado e filtro são compartilhados: ao entrar, volta ao filtro do perfil e
+  // busca de novo por trás.
+  useLayoutEffect(() => {
+    restaurarFiltros();
+    void atualizar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ========================================
   // ESTADOS LOCAIS
@@ -108,7 +117,7 @@ const TransferenciasContent: React.FC = () => {
   // Atualiza busca no contexto com debounce
   useEffect(() => {
     const timer = setTimeout(() => {
-      setFiltros({ ...filtros, busca: buscaLocal });
+      setFiltros((atuais) => ({ ...atuais, busca: buscaLocal }));
       setPaginaAtual(1);
     }, 300);
     return () => clearTimeout(timer);
@@ -197,6 +206,7 @@ const TransferenciasContent: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao efetivar transferência:', err);
+      toast.error((err as any)?.response?.data?.detail || 'Não foi possível efetivar a transferência.');
     } finally {
       setEfetivandoId(null);
     }
@@ -215,6 +225,7 @@ const TransferenciasContent: React.FC = () => {
       setShowDeleteConfirm(null);
     } catch (err) {
       console.error('Erro ao excluir transferência:', err);
+      toast.error((err as any)?.response?.data?.detail || 'Não foi possível excluir a transferência.');
     } finally {
       setDeletingId(null);
     }
@@ -341,7 +352,7 @@ const TransferenciasContent: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => refreshData()}
-              disabled={loading}
+              disabled={loading || atualizando}
               className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg
             text-gray-700 dark:text-gray-300
             bg-white dark:bg-[#1f1f1f]
@@ -352,7 +363,7 @@ const TransferenciasContent: React.FC = () => {
             transition-all duration-200"
             >
               <RefreshCw
-                className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
+                className={`w-4 h-4 ${loading || atualizando ? 'animate-spin' : ''}`}
               />
               Atualizar
             </button>
@@ -1075,18 +1086,6 @@ const TransferenciasContent: React.FC = () => {
         />
       )}
     </div>
-  );
-};
-
-// ========================================
-// COMPONENTE WRAPPER COM PROVIDER
-// ========================================
-
-const Transferencias: React.FC = () => {
-  return (
-    <TransferenciasProvider>
-      <TransferenciasContent />
-    </TransferenciasProvider>
   );
 };
 

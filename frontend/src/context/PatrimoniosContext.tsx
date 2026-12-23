@@ -6,6 +6,7 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
+import { useCarga } from '../hooks/useCarga';
 import { AuthContext } from './AuthContext';
 import {
   listPatrimonios,
@@ -36,8 +37,27 @@ const PatrimoniosContext = createContext<PatrimoniosContextData | undefined>(
   undefined,
 );
 
-// Cache configuration
-const CACHE_EXPIRY_TIME = 5 * 60 * 1000; // 5 minutos
+const VAZIO = {
+  patrimonios: [] as Patrimonio[],
+  categorias: [] as Categoria[],
+  setores: [] as Setor[],
+  usuarios: [] as Usuario[],
+};
+
+async function buscarTudo(): Promise<typeof VAZIO> {
+  const [patrimonios, categorias, setores, usuarios] = await Promise.all([
+    listPatrimonios(),
+    listCategorias(),
+    listSetores(),
+    listUsuarios(),
+  ]);
+  return {
+    patrimonios: patrimonios || [],
+    categorias: categorias || [],
+    setores: setores || [],
+    usuarios: usuarios || [],
+  };
+}
 
 // 🆕 Função auxiliar para obter role do usuário do localStorage
 const getUserRoleFromStorage = (): string => {
@@ -56,13 +76,17 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
   // ESTADOS PRINCIPAIS
   // ========================================
 
-  const [patrimonios, setPatrimonios] = useState<Patrimonio[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [setores, setSetores] = useState<Setor[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastFetch, setLastFetch] = useState<number>(0);
+  const { user } = useContext(AuthContext);
+  const { dados, carregando, atualizando, erro, aplicar, atualizar, recarregar } = useCarga(
+    buscarTudo,
+    VAZIO,
+  );
+  const { patrimonios, categorias, setores, usuarios } = dados;
+  const aplicarBens = useCallback(
+    (mudar: (bens: Patrimonio[]) => Patrimonio[]) =>
+      aplicar((d) => ({ ...d, patrimonios: mudar(d.patrimonios) })),
+    [aplicar],
+  );
 
   // ========================================
   // FILTROS E ORDENAÇÃO - 🆕 INICIALIZAÇÃO INTELIGENTE
@@ -135,126 +159,40 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
     direcao: 'asc',
   });
 
-  // ========================================
-  // FETCH DE DADOS
-  // ========================================
-
-  const fetchData = useCallback(
-    async (forceRefresh = false) => {
-      // Verifica se precisa atualizar (cache expirado ou forceRefresh)
-      const now = Date.now();
-      if (!forceRefresh && lastFetch && now - lastFetch < CACHE_EXPIRY_TIME) {
-        return; // Usa cache existente
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        // Busca dados em paralelo para melhor performance
-        const [patrimoniosData, categoriasData, setoresData, usuariosData] =
-          await Promise.all([
-            listPatrimonios(),
-            listCategorias(),
-            listSetores(),
-            listUsuarios(),
-          ]);
-
-        setPatrimonios(patrimoniosData || []);
-        setCategorias(categoriasData || []);
-        setSetores(setoresData || []);
-        setUsuarios(usuariosData || []);
-        setLastFetch(now);
-      } catch (err: any) {
-        console.error('Erro ao carregar dados:', err);
-        setError(
-          err.response?.data?.detail ||
-            'Não foi possível carregar os dados. Verifique sua conexão.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [lastFetch],
-  );
-
-  // Carrega dados iniciais
-  // Carrega só com login, e de novo quando o token muda (entrar, trocar de
-  // usuário). Sem token a API responde 401, e o interceptador mandaria para
-  // /login no meio da volta da Microsoft.
-  const { token } = useContext(AuthContext);
   useEffect(() => {
-    if (token) fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+    setFiltros(getInitialFilters());
+  }, [user?.id, user?.role]);
 
   // ========================================
   // FUNÇÕES CRUD
   // ========================================
 
+  // Falha sobe para quem chamou, que a mostra perto do que a pessoa fez.
   const createPatrimonio = useCallback(
-    async (data: PatrimonioCreate): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const novoPatrimonio = await apiCreatePatrimonio(data);
-        setPatrimonios((prev) => [...prev, novoPatrimonio]);
-
-        console.log('Patrimônio criado com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao criar patrimônio:', err);
-        setError(err.response?.data?.detail || 'Erro ao criar patrimônio');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+    async (data: PatrimonioCreate): Promise<Patrimonio> => {
+      const novo = await apiCreatePatrimonio(data);
+      aplicarBens((bens) => [...bens, novo]);
+      return novo;
     },
-    [],
+    [aplicarBens],
   );
 
   const updatePatrimonio = useCallback(
-    async (id: number, data: PatrimonioUpdate): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const patrimonioAtualizado = await apiUpdatePatrimonio(id, data);
-
-        setPatrimonios((prev) =>
-          prev.map((p) => (p.id === id ? patrimonioAtualizado : p)),
-        );
-
-        console.log('Patrimônio atualizado com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao atualizar patrimônio:', err);
-        setError(err.response?.data?.detail || 'Erro ao atualizar patrimônio');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+    async (id: number, data: PatrimonioUpdate): Promise<Patrimonio> => {
+      const atualizado = await apiUpdatePatrimonio(id, data);
+      aplicarBens((bens) => bens.map((b) => (b.id === id ? atualizado : b)));
+      return atualizado;
     },
-    [],
+    [aplicarBens],
   );
 
-  const deletePatrimonio = useCallback(async (id: number): Promise<void> => {
-    try {
-      setLoading(true);
-      setError(null);
-
+  const deletePatrimonio = useCallback(
+    async (id: number): Promise<void> => {
       await apiDeletePatrimonio(id);
-
-      setPatrimonios((prev) => prev.filter((p) => p.id !== id));
-
-      console.log('Patrimônio excluído com sucesso!');
-    } catch (err: any) {
-      console.error('Erro ao excluir patrimônio:', err);
-      setError(err.response?.data?.detail || 'Erro ao excluir patrimônio');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      aplicarBens((bens) => bens.filter((b) => b.id !== id));
+    },
+    [aplicarBens],
+  );
 
   // ========================================
   // FILTRAGEM E ORDENAÇÃO
@@ -383,8 +321,9 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
     setOrdenacao,
 
     // Estados
-    loading,
-    error,
+    loading: carregando,
+    atualizando,
+    error: erro,
 
     // Dados computados
     patrimoniosFiltrados,
@@ -393,7 +332,8 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
     createPatrimonio,
     updatePatrimonio,
     deletePatrimonio,
-    refreshData: () => fetchData(true),
+    refreshData: recarregar,
+    atualizar,
   };
 
   return (

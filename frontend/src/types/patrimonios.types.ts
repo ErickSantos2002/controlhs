@@ -93,6 +93,7 @@ export interface Setor {
 export interface Usuario {
   id: number;
   username: string;
+  setor_id?: number | null;
   role?: {
     id: number;
     name: string;
@@ -158,17 +159,23 @@ export interface PatrimoniosContextData {
   setOrdenacao: (ordenacao: OrdenacaoPatrimonio) => void;
 
   // Estados
+  /** Primeira carga: ainda não há nada para mostrar. */
   loading: boolean;
+  /** Buscando de novo, com o dado anterior na tela. */
+  atualizando: boolean;
   error: string | null;
 
   // Dados computados
   patrimoniosFiltrados: Patrimonio[];
 
   // Funções CRUD
-  createPatrimonio: (data: PatrimonioCreate) => Promise<void>;
-  updatePatrimonio: (id: number, data: PatrimonioUpdate) => Promise<void>;
+  createPatrimonio: (data: PatrimonioCreate) => Promise<Patrimonio>;
+  updatePatrimonio: (id: number, data: PatrimonioUpdate) => Promise<Patrimonio>;
   deletePatrimonio: (id: number) => Promise<void>;
+  /** Busca de novo, mesmo com uma busca em andamento. */
   refreshData: () => Promise<void>;
+  /** Busca por trás, ao entrar na tela. */
+  atualizar: () => Promise<void>;
 }
 
 // ========================================

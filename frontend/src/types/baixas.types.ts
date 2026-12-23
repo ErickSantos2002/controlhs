@@ -5,6 +5,8 @@
  * Baixa = Registro de descarte, perda, venda ou doação de patrimônio
  */
 
+import type { Dispatch, SetStateAction } from 'react';
+
 // ========================================
 // INTERFACES PRINCIPAIS
 // ========================================
@@ -122,7 +124,7 @@ export interface Patrimonio {
 export interface Usuario {
   id: number;
   username: string;
-  setor_id?: number;
+  setor_id?: number | null;
   role?: {
     id: number;
     name: string;
@@ -219,7 +221,9 @@ export interface BaixasContextData {
 
   // Filtros
   filtros: FiltrosBaixa;
-  setFiltros: (filtros: FiltrosBaixa) => void;
+  setFiltros: Dispatch<SetStateAction<FiltrosBaixa>>;
+  /** Filtro e ordem de quem acabou de entrar na tela. */
+  restaurarFiltros: () => void;
 
   // Ordenação
   ordenacao: OrdenacaoBaixa;
@@ -227,6 +231,7 @@ export interface BaixasContextData {
 
   // Estados
   loading: boolean;
+  atualizando: boolean;
   error: string | null;
 
   // Dados computados
@@ -237,8 +242,6 @@ export interface BaixasContextData {
 
   // Funções CRUD
   createBaixa: (data: BaixaCreate) => Promise<void>;
-  updateBaixa: (id: number, data: BaixaUpdate) => Promise<void>;
-  deleteBaixa: (id: number) => Promise<void>;
 
   // Funções especiais
   aprovarBaixa: (id: number, observacoes?: string) => Promise<void>;
@@ -250,6 +253,7 @@ export interface BaixasContextData {
 
   // Atualização
   refreshData: () => Promise<void>;
+  atualizar: () => Promise<void>;
 }
 
 // ========================================

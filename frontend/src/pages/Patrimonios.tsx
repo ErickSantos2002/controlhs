@@ -19,10 +19,7 @@ import {
   DollarSign,
   Barcode,
 } from 'lucide-react';
-import {
-  PatrimoniosProvider,
-  usePatrimonios,
-} from '../context/PatrimoniosContext';
+import { usePatrimonios } from '../context/PatrimoniosContext';
 import PatrimonioModal from '../components/PatrimonioModal';
 import PatrimonioDetalhes from '../components/PatrimonioDetalhes';
 import { useAuth } from '../hooks/useAuth';
@@ -40,7 +37,7 @@ import type {
 // COMPONENTE INTERNO COM LÓGICA
 // ========================================
 
-const PatrimoniosContent: React.FC = () => {
+const Patrimonios: React.FC = () => {
   const { user } = useAuth();
   const {
     patrimoniosFiltrados,
@@ -55,7 +52,11 @@ const PatrimoniosContent: React.FC = () => {
     error,
     deletePatrimonio,
     refreshData,
+    atualizar,
   } = usePatrimonios();
+
+  // O dado é compartilhado: ao entrar, busca de novo por trás.
+  useEffect(() => void atualizar(), [atualizar]);
 
   // ========================================
   // ESTADOS LOCAIS
@@ -1106,18 +1107,6 @@ const PatrimoniosContent: React.FC = () => {
         </div>
       )}
     </div>
-  );
-};
-
-// ========================================
-// COMPONENTE PRINCIPAL (COM PROVIDER)
-// ========================================
-
-const Patrimonios: React.FC = () => {
-  return (
-    <PatrimoniosProvider>
-      <PatrimoniosContent />
-    </PatrimoniosProvider>
   );
 };
 

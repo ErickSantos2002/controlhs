@@ -7,6 +7,8 @@
  * - motivo_rejeicao, data_aprovacao, observacoes
  */
 
+import type { Dispatch, SetStateAction } from 'react';
+
 // ========================================
 // INTERFACES PRINCIPAIS
 // ========================================
@@ -146,7 +148,7 @@ export interface Setor {
 export interface Usuario {
   id: number;
   username: string;
-  setor_id?: number;                // 🆕 Setor do usuário
+  setor_id?: number | null;                // 🆕 Setor do usuário
   role?: {
     id: number;
     name: string;
@@ -227,7 +229,9 @@ export interface TransferenciasContextData {
 
   // Filtros
   filtros: FiltrosTransferencia;
-  setFiltros: (filtros: FiltrosTransferencia) => void;
+  setFiltros: Dispatch<SetStateAction<FiltrosTransferencia>>;
+  /** Filtro e ordem de quem acabou de entrar na tela. */
+  restaurarFiltros: () => void;
 
   // Ordenação
   ordenacao: OrdenacaoTransferencia;
@@ -235,6 +239,7 @@ export interface TransferenciasContextData {
 
   // Estados
   loading: boolean;
+  atualizando: boolean;
   error: string | null;
 
   // Dados computados
@@ -245,7 +250,6 @@ export interface TransferenciasContextData {
 
   // Funções CRUD
   createTransferencia: (data: TransferenciaCreate) => Promise<void>;
-  updateTransferencia: (id: number, data: TransferenciaUpdate) => Promise<void>;
   deleteTransferencia: (id: number) => Promise<void>;
 
   // Funções especiais
@@ -265,6 +269,7 @@ export interface TransferenciasContextData {
 
   // Atualização
   refreshData: () => Promise<void>;
+  atualizar: () => Promise<void>;
 }
 
 // ========================================

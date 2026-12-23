@@ -6,15 +6,13 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
+import { useCarga } from '../hooks/useCarga';
 import { AuthContext } from './AuthContext';
+import { usePatrimonios } from './PatrimoniosContext';
 import {
   listTransferencias,
   createTransferencia as apiCreateTransferencia,
   deleteTransferencia as apiDeleteTransferencia,
-  listPatrimonios,
-  listCategorias,
-  listSetores,
-  listUsuarios,
   createLog,
   // 🆕 NOVOS IMPORTS
   aprovarTransferencia as apiAprovarTransferencia,
@@ -24,14 +22,9 @@ import {
 import type {
   Transferencia,
   TransferenciaCreate,
-  TransferenciaUpdate,
   TransferenciaStatus,
   TransferenciaComStatus,
   TransferenciasKPIs,
-  Patrimonio,
-  Categoria,
-  Setor,
-  Usuario,
   FiltrosTransferencia,
   OrdenacaoTransferencia,
   TransferenciasContextData,
@@ -46,8 +39,9 @@ const TransferenciasContext = createContext<
   TransferenciasContextData | undefined
 >(undefined);
 
-// Cache configuration
-const CACHE_EXPIRY_TIME = 5 * 60 * 1000; // 5 minutos
+const ORDEM_PADRAO: OrdenacaoTransferencia = { campo: 'id', direcao: 'desc' };
+const VAZIO: Transferencia[] = [];
+const buscar = async (): Promise<Transferencia[]> => (await listTransferencias()) || [];
 
 // 🆕 Funções auxiliares para obter dados do localStorage
 const getUserRoleFromStorage = (): string => {
@@ -133,14 +127,12 @@ export const TransferenciasProvider: React.FC<{
   // ESTADOS PRINCIPAIS
   // ========================================
 
-  const [transferencias, setTransferencias] = useState<Transferencia[]>([]);
-  const [patrimonios, setPatrimonios] = useState<Patrimonio[]>([]);
-  const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [setores, setSetores] = useState<Setor[]>([]);
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastFetch, setLastFetch] = useState<number>(0);
+  const { user } = useContext(AuthContext);
+  const { dados: transferencias, aplicar, ...carga } = useCarga(buscar, VAZIO);
+
+  // Bens, categorias, setores e usuários são os mesmos da tela de Patrimônios.
+  const bens = usePatrimonios();
+  const { patrimonios, categorias, setores, usuarios, refreshData: recarregarBens } = bens;
 
   // ========================================
   // FILTROS E ORDENAÇÃO
@@ -149,10 +141,15 @@ export const TransferenciasProvider: React.FC<{
   // 🆕 Filtros inicializados de forma inteligente
   const [filtros, setFiltros] = useState<FiltrosTransferencia>(getInitialFilters());
 
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoTransferencia>({
-    campo: 'id',
-    direcao: 'desc',
-  });
+  const [ordenacao, setOrdenacao] = useState<OrdenacaoTransferencia>(ORDEM_PADRAO);
+
+  const restaurarFiltros = useCallback(() => {
+    setFiltros(getInitialFilters());
+    setOrdenacao(ORDEM_PADRAO);
+  }, []);
+
+  // O provider monta antes do login: o filtro do perfil só existe depois dele.
+  useEffect(restaurarFiltros, [restaurarFiltros, user?.id, user?.role]);
 
   // ========================================
   // INFORMAÇÕES DO USUÁRIO LOGADO
@@ -227,256 +224,71 @@ export const TransferenciasProvider: React.FC<{
   );
 
   // ========================================
-  // FETCH DE DADOS
+  // GRAVAÇÕES
   // ========================================
 
-  const fetchData = useCallback(
-    async (forceRefresh = false) => {
-      // Verifica se precisa atualizar (cache expirado ou forceRefresh)
-      const now = Date.now();
-      if (!forceRefresh && lastFetch && now - lastFetch < CACHE_EXPIRY_TIME) {
-        return; // Usa cache existente
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        // Busca dados em paralelo para melhor performance
-        const [
-          transferenciasData,
-          patrimoniosData,
-          categoriasData,
-          setoresData,
-          usuariosData,
-        ] = await Promise.all([
-          listTransferencias(),
-          listPatrimonios(),
-          listCategorias(),
-          listSetores(),
-          listUsuarios(),
-        ]);
-
-        setTransferencias(transferenciasData || []);
-        setPatrimonios(patrimoniosData || []);
-        setCategorias(categoriasData || []);
-        setSetores(setoresData || []);
-        setUsuarios(usuariosData || []);
-        setLastFetch(now);
-      } catch (err: any) {
-        console.error('Erro ao carregar dados:', err);
-        setError(
-          err.response?.data?.detail ||
-            'Não foi possível carregar os dados. Verifique sua conexão.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [lastFetch],
-  );
-
-  // Carrega dados iniciais
-  // Carrega só com login, e de novo quando o token muda (entrar, trocar de
-  // usuário). Sem token a API responde 401, e o interceptador mandaria para
-  // /login no meio da volta da Microsoft.
-  const { token } = useContext(AuthContext);
-  useEffect(() => {
-    if (token) fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
-
-  // ========================================
-  // FUNÇÕES CRUD BÁSICAS
-  // ========================================
+  // Falha sobe para quem chamou, que a mostra perto do que a pessoa fez.
 
   const createTransferencia = useCallback(
     async (data: TransferenciaCreate): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // 🆕 solicitante_id é preenchido automaticamente pela API agora
-        // Não precisa mais adicionar aqui
-        const novaTransferencia = await apiCreateTransferencia(data);
-        setTransferencias((prev) => [...prev, novaTransferencia]);
-
-        // Log de auditoria
-        await createLog({
-          acao: 'criar_transferencia',
-          entidade: 'transferencia',
-          entidade_id: novaTransferencia.id,
-          detalhes: { patrimonio_id: data.patrimonio_id, motivo: data.motivo },
-        });
-
-        console.log('Transferência solicitada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao criar transferência:', err);
-        setError(
-          err.response?.data?.detail || 'Erro ao solicitar transferência',
-        );
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+      const nova: Transferencia = await apiCreateTransferencia(data);
+      aplicar((lista) => [...lista, nova]);
+      await createLog({
+        acao: 'criar_transferencia',
+        entidade: 'transferencia',
+        entidade_id: nova.id,
+        detalhes: { patrimonio_id: data.patrimonio_id, motivo: data.motivo },
+      });
     },
-    [],
+    [aplicar],
   );
 
-  const updateTransferencia = useCallback(
-    async (id: number, data: TransferenciaUpdate): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // ⚠️ Este método não é mais recomendado
-        // Use aprovarTransferencia, rejeitarTransferencia ou efetivarTransferencia
-        console.warn('updateTransferencia está deprecated. Use os métodos específicos.');
-
-        console.log('Transferência atualizada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao atualizar transferência:', err);
-        setError(
-          err.response?.data?.detail || 'Erro ao atualizar transferência',
-        );
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
-  const deleteTransferencia = useCallback(async (id: number): Promise<void> => {
-    try {
-      setLoading(true);
-      setError(null);
-
+  const deleteTransferencia = useCallback(
+    async (id: number): Promise<void> => {
       await apiDeleteTransferencia(id);
-
-      setTransferencias((prev) => prev.filter((t) => t.id !== id));
-
-      // Log de auditoria
+      aplicar((lista) => lista.filter((t) => t.id !== id));
       await createLog({
         acao: 'excluir_transferencia',
         entidade: 'transferencia',
         entidade_id: id,
         detalhes: {},
       });
+    },
+    [aplicar],
+  );
 
-      console.log('Transferência excluída com sucesso!');
-    } catch (err: any) {
-      console.error('Erro ao excluir transferência:', err);
-      setError(err.response?.data?.detail || 'Erro ao excluir transferência');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // ========================================
-  // 🆕 FUNÇÕES ESPECIAIS DE APROVAÇÃO (REESCRITAS)
-  // ========================================
+  const trocar = useCallback(
+    (nova: Transferencia) => aplicar((lista) => lista.map((t) => (t.id === nova.id ? nova : t))),
+    [aplicar],
+  );
 
   const aprovarTransferencia = useCallback(
-    async (
-      id: number,
-      observacoes?: string,
-      efetivarAutomaticamente = false,
-    ): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // 🆕 Usa novo endpoint
-        const transferenciaAtualizada = await apiAprovarTransferencia(id, {
+    async (id: number, observacoes?: string, efetivarAutomaticamente = false): Promise<void> => {
+      trocar(
+        await apiAprovarTransferencia(id, {
           observacoes,
           efetivar_automaticamente: efetivarAutomaticamente,
-        });
-
-        // Atualiza estado local
-        setTransferencias((prev) =>
-          prev.map((t) => (t.id === id ? transferenciaAtualizada : t)),
-        );
-
-        // 🆕 Se efetivou, recarrega patrimônios
-        if (efetivarAutomaticamente) {
-          const patrimoniosAtualizados = await listPatrimonios();
-          setPatrimonios(patrimoniosAtualizados || []);
-        }
-
-        console.log('Transferência aprovada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao aprovar transferência:', err);
-        setError(
-          err.response?.data?.detail || 'Erro ao aprovar transferência',
-        );
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+        }),
+      );
+      // Efetivar muda o setor e o responsável do bem.
+      if (efetivarAutomaticamente) await recarregarBens();
     },
-    [],
+    [trocar, recarregarBens],
   );
 
   const rejeitarTransferencia = useCallback(
     async (id: number, motivo: string): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // 🆕 Usa novo endpoint
-        const transferenciaAtualizada = await apiRejeitarTransferencia(id, {
-          motivo_rejeicao: motivo,
-        });
-
-        // Atualiza estado local
-        setTransferencias((prev) =>
-          prev.map((t) => (t.id === id ? transferenciaAtualizada : t)),
-        );
-
-        console.log('Transferência rejeitada.');
-      } catch (err: any) {
-        console.error('Erro ao rejeitar transferência:', err);
-        setError(
-          err.response?.data?.detail || 'Erro ao rejeitar transferência',
-        );
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+      trocar(await apiRejeitarTransferencia(id, { motivo_rejeicao: motivo }));
     },
-    [],
+    [trocar],
   );
 
   const efetivarTransferencia = useCallback(
     async (id: number): Promise<void> => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // 🆕 Usa novo endpoint
-        const transferenciaAtualizada = await apiEfetivarTransferencia(id);
-
-        // Atualiza estado local
-        setTransferencias((prev) =>
-          prev.map((t) => (t.id === id ? transferenciaAtualizada : t)),
-        );
-
-        // 🆕 Recarrega patrimônios (foram atualizados)
-        const patrimoniosAtualizados = await listPatrimonios();
-        setPatrimonios(patrimoniosAtualizados || []);
-
-        console.log('Transferência efetivada com sucesso!');
-      } catch (err: any) {
-        console.error('Erro ao efetivar transferência:', err);
-        setError(err.response?.data?.detail || 'Erro ao efetivar transferência');
-        throw err;
-      } finally {
-        setLoading(false);
-      }
+      trocar(await apiEfetivarTransferencia(id));
+      await recarregarBens();
     },
-    [],
+    [trocar, recarregarBens],
   );
 
   // ========================================
@@ -711,12 +523,14 @@ export const TransferenciasProvider: React.FC<{
     // Filtros e Ordenação
     filtros,
     setFiltros,
+    restaurarFiltros,
     ordenacao,
     setOrdenacao,
 
     // Estados
-    loading,
-    error,
+    loading: carga.carregando || bens.loading,
+    atualizando: carga.atualizando || bens.atualizando,
+    error: carga.erro ?? bens.error,
 
     // Dados computados
     transferenciasFiltradas,
@@ -724,7 +538,6 @@ export const TransferenciasProvider: React.FC<{
 
     // Funções CRUD
     createTransferencia,
-    updateTransferencia,
     deleteTransferencia,
 
     // Funções especiais
@@ -739,7 +552,8 @@ export const TransferenciasProvider: React.FC<{
     verificarTransferenciaPendente,
 
     // Atualização
-    refreshData: () => fetchData(true),
+    refreshData: async () => void (await Promise.all([carga.recarregar(), recarregarBens()])),
+    atualizar: async () => void (await Promise.all([carga.atualizar(), bens.atualizar()])),
   };
 
   return (
