@@ -7,18 +7,17 @@ from datetime import datetime
 from app.utils.db import get_db
 from app.models.log_auditoria import LogAuditoria
 from app.models.user import User
-from app.schemas.log_auditoria import LogAuditoriaCreate, LogAuditoriaOut, LogAuditoriaListResponse
-from app.core.security import get_current_user
+from app.schemas.log_auditoria import LogAuditoriaOut, LogAuditoriaListResponse
+from app.core.security import exigir_perfil
 
-router = APIRouter(prefix="/logs", tags=["Logs de Auditoria"], dependencies=[Depends(get_current_user)])
-
-@router.post("/", response_model=LogAuditoriaOut)
-def create_log(log_in: LogAuditoriaCreate, db: Session = Depends(get_db)):
-    log = LogAuditoria(**log_in.model_dump())
-    db.add(log)
-    db.commit()
-    db.refresh(log)
-    return log
+# Só leitura, e só do administrador: o log guarda dado de pessoa (troca de
+# e-mail). Quem grava é a própria API, com `registrar_log`; uma rota de escrita
+# deixaria qualquer um registrar o que quisesse em nome de outro.
+router = APIRouter(
+    prefix="/logs",
+    tags=["Logs de Auditoria"],
+    dependencies=[Depends(exigir_perfil("Administrador"))],
+)
 
 @router.get("/", response_model=LogAuditoriaListResponse)
 def list_logs(
@@ -31,7 +30,6 @@ def list_logs(
     data_fim: Optional[str] = Query(None, description="Data final (formato: YYYY-MM-DD)"),
     busca: Optional[str] = Query(None, description="Busca geral (ação, entidade ou usuário)"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
 ):
     """
     Lista logs de auditoria com paginação e filtros avançados.
@@ -90,7 +88,7 @@ def list_logs(
     total = query.count()
 
     # Aplicar paginação e ordenação
-    logs = query.order_by(LogAuditoria.criado_em.desc()).offset(skip).limit(limit).all()
+    logs = query.order_by(LogAuditoria.criado_em.desc(), LogAuditoria.id.desc()).offset(skip).limit(limit).all()
 
     return LogAuditoriaListResponse(
         total=total,

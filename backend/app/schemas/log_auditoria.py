@@ -10,9 +10,6 @@ class LogAuditoriaBase(BaseModel):
     usuario_id: Optional[int] = None
     detalhes: Optional[Any] = None  # JSON dinâmico
 
-class LogAuditoriaCreate(LogAuditoriaBase):
-    pass
-
 class LogAuditoriaOut(LogAuditoriaBase):
     id: int
     usuario: Optional[str] = None  # Nome do usuário que executou a ação

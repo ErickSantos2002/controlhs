@@ -1,10 +1,14 @@
 # app/api/setores.py
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import List
 from app.utils.db import get_db
 from app.core.security import get_current_user, exigir_perfil
+from app.models.patrimonio import Patrimonio
 from app.models.setor import Setor
+from app.models.transferencia import Transferencia
+from app.models.user import User
 from app.schemas.setor import SetorCreate, SetorUpdate, SetorOut
 
 router = APIRouter(prefix="/setores", tags=["Setores"], dependencies=[Depends(get_current_user)])
@@ -50,6 +54,20 @@ def delete_setor(setor_id: int, db: Session = Depends(get_db), _: object = Depen
     setor = db.query(Setor).filter(Setor.id == setor_id).first()
     if not setor:
         raise HTTPException(status_code=404, detail="Setor não encontrado.")
+
+    # Sem esta recusa, o banco apagaria o setor de tudo o que aponta para ele.
+    em_uso = (
+        db.query(Patrimonio.id).filter(Patrimonio.setor_id == setor_id).first()
+        or db.query(User.id).filter(User.setor_id == setor_id).first()
+        or db.query(Transferencia.id)
+        .filter(or_(Transferencia.setor_origem_id == setor_id, Transferencia.setor_destino_id == setor_id))
+        .first()
+    )
+    if em_uso:
+        raise HTTPException(
+            status_code=400,
+            detail="Não é possível excluir: há bens, pessoas ou transferências ligados a este setor.",
+        )
 
     db.delete(setor)
     db.commit()
