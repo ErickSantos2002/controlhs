@@ -67,12 +67,13 @@ export function useCadastros() {
         });
         aplicarCadastros((c) => ({ ...c, usuarios: [...c.usuarios, novo] }));
       },
-      async editarUsuario(id: number, dados: UsuarioUpdate & { username: string }) {
+      /** Só o que vier em `dados` muda. */
+      async editarUsuario(id: number, dados: UsuarioUpdate) {
         const novo: Usuario = await updateUser(id, {
           ...dados,
-          username: nomeDeUsuario(dados.username),
+          ...(dados.username !== undefined && { username: nomeDeUsuario(dados.username) }),
           // Para a API, nulo é "não mexer"; zero é que tira o setor.
-          setor_id: dados.setor_id || 0,
+          ...('setor_id' in dados && { setor_id: dados.setor_id || 0 }),
         });
         aplicarCadastros((c) => ({ ...c, usuarios: trocar(c.usuarios, novo) }));
       },

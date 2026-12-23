@@ -5,6 +5,7 @@ from datetime import datetime
 import pytest
 
 from app.models.categoria import Categoria
+from app.models.inventario import Inventario
 from app.models.log_auditoria import LogAuditoria
 from app.models.patrimonio import Patrimonio
 from app.models.setor import Setor
@@ -62,7 +63,7 @@ def test_setor_com_bem_nao_se_exclui(cliente, cadastros, logar_como):
     resposta = cliente.delete("/setores/1")
     assert resposta.status_code == 400
     assert resposta.json()["detail"] == (
-        "Não é possível excluir: há bens, pessoas ou transferências ligados a este setor."
+        "Não é possível excluir: há bens, pessoas, transferências ou inventários ligados a este setor."
     )
     cadastros.expire_all()
     assert cadastros.get(Patrimonio, 1).setor_id == 1
@@ -94,9 +95,22 @@ def test_categoria_com_bem_nao_se_exclui(cliente, cadastros, logar_como):
     logar_como("Administrador")
     resposta = cliente.delete("/categorias/1")
     assert resposta.status_code == 400
-    assert resposta.json()["detail"] == "Não é possível excluir: há bens ligados a esta categoria."
+    assert resposta.json()["detail"] == "Não é possível excluir: há bens ou inventários ligados a esta categoria."
     cadastros.expire_all()
     assert cadastros.get(Patrimonio, 1).categoria_id == 1
+
+
+@pytest.mark.parametrize("caminho, filtro", [
+    ("/setores/1", "filtro_setor_id"),
+    ("/categorias/1", "filtro_categoria_id"),
+])
+def test_escopo_de_inventario_nao_se_exclui(cliente, cadastros, logar_como, caminho, filtro):
+    cadastros.add(Inventario(id=1, titulo="Conferência", status="concluido", **{filtro: 1}))
+    cadastros.commit()
+    logar_como("Administrador")
+    assert cliente.delete(caminho).status_code == 400
+    cadastros.expire_all()
+    assert getattr(cadastros.get(Inventario, 1), filtro) == 1
 
 
 @pytest.mark.parametrize("caminho", ["/setores/2", "/categorias/2"])

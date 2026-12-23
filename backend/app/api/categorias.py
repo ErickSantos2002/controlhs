@@ -5,6 +5,7 @@ from typing import List
 from app.utils.db import get_db
 from app.core.security import get_current_user, exigir_perfil
 from app.models.categoria import Categoria
+from app.models.inventario import Inventario
 from app.models.patrimonio import Patrimonio
 from app.schemas.categoria import CategoriaCreate, CategoriaUpdate, CategoriaOut
 
@@ -52,11 +53,15 @@ def delete_categoria(categoria_id: int, db: Session = Depends(get_db), _: object
     if not categoria:
         raise HTTPException(status_code=404, detail="Categoria não encontrada.")
 
-    # Sem esta recusa, o banco apagaria a categoria de todos os bens dela.
-    if db.query(Patrimonio.id).filter(Patrimonio.categoria_id == categoria_id).first():
+    # Sem esta recusa, o banco apagaria a categoria de tudo o que aponta para ela.
+    em_uso = (
+        db.query(Patrimonio.id).filter(Patrimonio.categoria_id == categoria_id).first()
+        or db.query(Inventario.id).filter(Inventario.filtro_categoria_id == categoria_id).first()
+    )
+    if em_uso:
         raise HTTPException(
             status_code=400,
-            detail="Não é possível excluir: há bens ligados a esta categoria.",
+            detail="Não é possível excluir: há bens ou inventários ligados a esta categoria.",
         )
 
     db.delete(categoria)

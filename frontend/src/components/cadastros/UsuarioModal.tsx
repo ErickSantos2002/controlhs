@@ -6,7 +6,7 @@ import { useEmailDoUsuario } from '../../hooks/useEmailDoUsuario';
 import { useGravacao } from '../../hooks/useGravacao';
 import { nomeRepetido, perfilDo, TEXTOS } from '../../lib/cadastros';
 import { mensagemDeErro } from '../../lib/erros';
-import { ROLES, type Usuario } from '../../types/cadastros.types';
+import { ROLES, type Usuario, type UsuarioUpdate } from '../../types/cadastros.types';
 import { SeletorDaLista } from '../SeletorDaLista';
 import { Alert, Button, Input, Modal, ModalFooter, SelectMenu } from '../ui';
 import { CamposDeSenha, errosDeSenha, SEM_SENHA, type Senhas } from './CamposDeSenha';
@@ -43,22 +43,34 @@ export function UsuarioModal({ pedido, aoFechar }: UsuarioModalProps) {
 
   const validar = (): Partial<Campos> => {
     const e: Partial<Campos> = {};
-    if (username.trim().length < 3) e.username = 'Use pelo menos 3 letras';
+    if (username.trim().length < 3 && username.trim() !== editado?.username)
+      e.username = 'Use pelo menos 3 letras';
     else if (nomeRepetido(username, usuarios, editado?.id)) e.username = TEXTOS.usuarios.repetido;
     const mudaSenha = !editado || senhas.senha || senhas.confirmacao;
     return mudaSenha ? { ...e, ...errosDeSenha(senhas) } : e;
   };
   const gravar = async () => {
-    const comuns = { username, role_name: perfil };
-    if (editado)
-      await editarUsuario(editado.id, {
-        ...comuns,
-        setor_id: setor,
-        // Campo vazio por falha de rede não pode apagar o e-mail de ninguém.
-        ...(lido.estado === 'pronto' && { email: email.trim() || null }),
+    if (editado) {
+      // Só o que mudou aqui: outro administrador pode ter mexido no resto. O e-mail
+      // que não carregou fica sem digitar, e por isso também não vai.
+      const mudancas: UsuarioUpdate = {
+        ...(username.trim() !== editado.username && { username }),
+        ...(perfil !== perfilDo(editado) && { role_name: perfil }),
+        ...(setor !== (editado.setor_id ?? undefined) && { setor_id: setor ?? null }),
+        ...(digitado !== null &&
+          digitado.trim() !== lido.email && { email: digitado.trim() || null }),
         ...(senhas.senha && { password: senhas.senha }),
+      };
+      if (Object.keys(mudancas).length === 0) return aoFechar();
+      await editarUsuario(editado.id, mudancas);
+    } else
+      await criarUsuario({
+        username,
+        role_name: perfil,
+        password: senhas.senha,
+        setor_id: setor,
+        email,
       });
-    else await criarUsuario({ ...comuns, password: senhas.senha, setor_id: setor, email });
     toast.success(editado ? TEXTOS.usuarios.atualizado : TEXTOS.usuarios.criado);
     aoFechar();
   };

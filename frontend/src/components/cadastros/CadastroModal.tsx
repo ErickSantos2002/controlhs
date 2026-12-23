@@ -26,7 +26,9 @@ export function CadastroModal({ tipo, pedido, aoFechar }: CadastroModalProps) {
   const { formRef, erros, recusa, gravando, enviar, limpar } = useGravacao<{ nome: string }>();
 
   const validar = () => {
-    if (nome.trim().length < 3) return { nome: 'Dê um nome com pelo menos 3 letras' };
+    // Nome curto que já existia pode ficar: há setor com sigla de duas letras.
+    if (nome.trim().length < 3 && nome.trim() !== editado?.nome)
+      return { nome: 'Dê um nome com pelo menos 3 letras' };
     return nomeRepetido(nome, dados[tipo], editado?.id) ? { nome: textos.repetido } : {};
   };
   const gravar = async () => {

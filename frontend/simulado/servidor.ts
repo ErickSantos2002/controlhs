@@ -438,14 +438,22 @@ function gravarCadastro(
   if (metodo === 'PUT') return ok(Object.assign(item, c, { atualizado_em: agora }));
   if (metodo !== 'DELETE') return null;
 
-  if (!setor && dados.patrimonios.some((b) => b.categoria_id === item.id))
-    return erro(400, 'Não é possível excluir: há bens ligados a esta categoria.');
+  if (
+    !setor &&
+    (dados.patrimonios.some((b) => b.categoria_id === item.id) ||
+      dados.inventarios.some((i) => i.filtro_categoria_id === item.id))
+  )
+    return erro(400, 'Não é possível excluir: há bens ou inventários ligados a esta categoria.');
   const usa =
     dados.patrimonios.some((b) => b.setor_id === item.id) ||
     dados.usuarios.some((u) => u.setor_id === item.id) ||
-    dados.transferencias.some((t) => [t.setor_origem_id, t.setor_destino_id].includes(item.id));
+    dados.transferencias.some((t) => [t.setor_origem_id, t.setor_destino_id].includes(item.id)) ||
+    dados.inventarios.some((i) => i.filtro_setor_id === item.id);
   if (setor && usa)
-    return erro(400, 'Não é possível excluir: há bens, pessoas ou transferências ligados a este setor.');
+    return erro(
+      400,
+      'Não é possível excluir: há bens, pessoas, transferências ou inventários ligados a este setor.',
+    );
   apagar(lista, (x) => x === item);
   return { status: 204, corpo: null };
 }

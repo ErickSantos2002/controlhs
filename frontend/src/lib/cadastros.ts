@@ -1,4 +1,5 @@
 import type { Categoria, Setor, Usuario } from '../types/cadastros.types';
+import type { Inventario } from '../types/inventarios.types';
 import type { Patrimonio } from '../types/patrimonios.types';
 import type { Transferencia } from '../types/transferencias.types';
 import { normalizar, type Ordem } from './filtros';
@@ -56,7 +57,13 @@ export function usoDoSetor(
     patrimonios,
     usuarios,
     transferencias,
-  }: { patrimonios: Patrimonio[]; usuarios: Usuario[]; transferencias: Transferencia[] },
+    inventarios,
+  }: {
+    patrimonios: Patrimonio[];
+    usuarios: Usuario[];
+    transferencias: Transferencia[];
+    inventarios: Inventario[];
+  },
 ): string | null {
   return frase(
     [
@@ -67,13 +74,24 @@ export function usoDoSetor(
         'transferência',
         'transferências',
       ],
+      [inventarios.filter((i) => i.filtro_setor_id === id).length, 'inventário', 'inventários'],
     ],
     'este setor',
   );
 }
 
-export const usoDaCategoria = (id: number, patrimonios: Patrimonio[]): string | null =>
-  frase([[patrimonios.filter((p) => p.categoria_id === id).length, 'bem', 'bens']], 'esta categoria');
+export const usoDaCategoria = (
+  id: number,
+  patrimonios: Patrimonio[],
+  inventarios: Inventario[],
+): string | null =>
+  frase(
+    [
+      [patrimonios.filter((p) => p.categoria_id === id).length, 'bem', 'bens'],
+      [inventarios.filter((i) => i.filtro_categoria_id === id).length, 'inventário', 'inventários'],
+    ],
+    'esta categoria',
+  );
 
 export function nomeRepetido(nome: string, lista: Linha[], ignorar?: number): boolean {
   const igual = (v: string) => v.trim().toLowerCase();

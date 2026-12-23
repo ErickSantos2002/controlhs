@@ -106,8 +106,8 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 
 ## Regras do domínio
 
-- Setor ou categoria em uso não se exclui (a API responde 400): apagar limparia o campo dos
-  bens. Não existe excluir usuário; para impedir a entrada, trocar a senha **e** tirar o e-mail.
+- Setor ou categoria em uso não se exclui (a API responde 400): apagar limparia o campo de
+  bens, pessoas, transferências e inventários. Não existe excluir usuário; para impedir a entrada, trocar a senha **e** tirar o e-mail.
 - Log de auditoria: só a API grava (`registrar_log`), só Administrador lê. Ação ou entidade
   nova com nome de código ganha tradução em `frontend/src/lib/logs.ts`.
 - Transferência: criar → `/{id}/aprovar` (com `efetivar_automaticamente` opcional) ou

@@ -54,13 +54,23 @@ describe('uso', () => {
     [1, [bem(1, 1)], usuarios, [transf(1, 1, 2)], '1 bem, 2 pessoas e 1 transferência usam este setor.'],
     [9, [bem(1, 1)], usuarios, [], null],
   ])('setor %s', (id, patrimonios, pessoas, transferencias, frase) => {
-    expect(usoDoSetor(id, { patrimonios, usuarios: pessoas, transferencias })).toBe(frase);
+    expect(usoDoSetor(id, { patrimonios, usuarios: pessoas, transferencias, inventarios: [] })).toBe(frase);
+  });
+
+  it('inventário que tem o setor ou a categoria como escopo conta', () => {
+    const inventarios = [{ id: 1, filtro_setor_id: 1, filtro_categoria_id: 2 }] as never;
+    const nada = { patrimonios: [], usuarios: [], transferencias: [], inventarios };
+    expect(usoDoSetor(1, nada)).toBe('1 inventário usa este setor.');
+    expect(usoDoSetor(2, nada)).toBeNull();
+    expect(usoDaCategoria(2, [bem(1, 1, 2)], inventarios)).toBe(
+      '1 bem e 1 inventário usam esta categoria.',
+    );
   });
 
   it('categoria', () => {
-    expect(usoDaCategoria(1, [bem(1, 1)])).toBe('1 bem usa esta categoria.');
-    expect(usoDaCategoria(1, [bem(1, 1), bem(2, 2)])).toBe('2 bens usam esta categoria.');
-    expect(usoDaCategoria(2, [bem(1, 1)])).toBeNull();
+    expect(usoDaCategoria(1, [bem(1, 1)], [])).toBe('1 bem usa esta categoria.');
+    expect(usoDaCategoria(1, [bem(1, 1), bem(2, 2)], [])).toBe('2 bens usam esta categoria.');
+    expect(usoDaCategoria(2, [bem(1, 1)], [])).toBeNull();
   });
 });
 

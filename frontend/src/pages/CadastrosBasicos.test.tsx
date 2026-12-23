@@ -15,6 +15,7 @@ vi.mock('../services/controlapi', () =>
       'listSetores',
       'listUsuarios',
       'listTransferencias',
+      'listInventarios',
       'listarEmailsUsuarios',
       'createCategoria',
       'updateCategoria',
@@ -28,6 +29,7 @@ vi.mock('../services/controlapi', () =>
   ),
 );
 
+import { InventarioProvider } from '../context/InventarioContext';
 import { PatrimoniosProvider, usePatrimonios } from '../context/PatrimoniosContext';
 import { TransferenciasProvider } from '../context/TransferenciasContext';
 import * as controlapi from '../services/controlapi';
@@ -54,10 +56,12 @@ async function abrir(role = 'Administrador', busca = '') {
       <AuthContext.Provider value={auth}>
         <PatrimoniosProvider>
           <TransferenciasProvider>
-            <MemoryRouter initialEntries={[`/cadastros${busca}`]}>
-              <Espia />
-              <CadastrosBasicos />
-            </MemoryRouter>
+            <InventarioProvider>
+              <MemoryRouter initialEntries={[`/cadastros${busca}`]}>
+                <Espia />
+                <CadastrosBasicos />
+              </MemoryRouter>
+            </InventarioProvider>
           </TransferenciasProvider>
         </PatrimoniosProvider>
       </AuthContext.Provider>,
@@ -244,6 +248,16 @@ describe('criar e editar', () => {
     expect(janela()).toBeNull();
   });
 
+  it('nome curto que já existia não impede mudar a descrição', async () => {
+    api.listSetores.mockResolvedValue([{ id: 5, nome: 'AB' }]);
+    api.updateSetor.mockResolvedValue({ id: 5, nome: 'AB', descricao: 'Nova' });
+    await abrir('Administrador', '?aba=setores');
+    await clicar('Editar AB');
+    await digitar('Descrição', 'Nova');
+    await clicar('Salvar');
+    expect(api.updateSetor).toHaveBeenCalledWith(5, { nome: 'AB', descricao: 'Nova' });
+  });
+
   it('setor criado aqui vale para as outras telas', async () => {
     api.createSetor.mockResolvedValue({ id: 3, nome: 'Novo setor' });
     await abrir('Administrador', '?aba=setores');
@@ -264,6 +278,14 @@ describe('excluir', () => {
     await clicar(botao('Fechar', janela()!));
     expect(janela()).toBeNull();
     expect(api.deleteSetor).not.toHaveBeenCalled();
+  });
+
+  it('categoria que só define um inventário também não se exclui', async () => {
+    api.listInventarios.mockResolvedValue([{ id: 1, filtro_categoria_id: 2 }]);
+    await abrir();
+    await clicar('Excluir Informática');
+    expect(naJanela()).toContain('1 inventário usa esta categoria.');
+    expect(temBotao('Excluir categoria')).toBe(false);
   });
 
   it('sem uso: confirma, e a recusa fica na janela', async () => {
@@ -350,12 +372,33 @@ describe('usuários', () => {
     expect(campo('E-mail corporativo').value).toBe('beto@exemplo.com');
     await escolher('Setor', 'Nenhum');
     await clicar('Salvar');
+    // Só o que mudou: outro administrador pode ter mexido no resto.
+    expect(api.updateUser).toHaveBeenCalledWith(2, { setor_id: 0 });
+  });
+
+  it('mudar tudo manda tudo; apagar o e-mail manda nulo', async () => {
+    api.updateUser.mockResolvedValue({ id: 2, username: 'bia' });
+    await abrirUsuarios();
+    await clicar('Editar beto');
+    await digitar('Nome de usuário *', ' Bia ');
+    await digitar('E-mail corporativo', '');
+    await escolher('Perfil *', 'Gestor');
+    await escolher('Setor', 'Vazio');
+    await clicar('Salvar');
     expect(api.updateUser).toHaveBeenCalledWith(2, {
-      username: 'beto',
-      role_name: 'Usuário',
-      setor_id: 0,
-      email: 'beto@exemplo.com',
+      username: 'bia',
+      role_name: 'Gestor',
+      setor_id: 2,
+      email: null,
     });
+  });
+
+  it('salvar sem mudar nada só fecha', async () => {
+    await abrirUsuarios();
+    await clicar('Editar beto');
+    await clicar('Salvar');
+    expect(janela()).toBeNull();
+    expect(api.updateUser).not.toHaveBeenCalled();
   });
 
   it('o e-mail espera a lista chegar; salvar antes disso não o manda', async () => {
@@ -365,6 +408,7 @@ describe('usuários', () => {
     await abrirUsuarios();
     await clicar('Editar beto');
     expect(campo('E-mail corporativo').disabled).toBe(true);
+    await escolher('Perfil *', 'Gestor');
     await clicar('Salvar');
     expect(api.updateUser.mock.calls[0][1]).not.toHaveProperty('email');
     await act(async () => chegar([{ user_id: 2, email: 'beto@exemplo.com' }]));
@@ -379,6 +423,7 @@ describe('usuários', () => {
     await abrirUsuarios();
     await clicar('Editar beto');
     expect(naJanela()).toContain('Não foi possível carregar o e-mail');
+    await escolher('Perfil *', 'Gestor');
     await clicar('Salvar');
     expect(api.updateUser.mock.calls[0][1]).not.toHaveProperty('email');
   });

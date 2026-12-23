@@ -243,6 +243,11 @@ describe('cadastros simulados', () => {
     expect(admin('DELETE', '/setores/1').status).toBe(400);
     expect(admin('DELETE', '/categorias/1').status).toBe(400);
     expect((admin('GET', '/setores/').corpo as Linha[]).some((s) => s.id === 1)).toBe(true);
+
+    const { id } = admin('POST', '/categorias/', { nome: 'Só no inventário' }).corpo as Linha;
+    const dados = { titulo: 'Por categoria', tipo: 'por_categoria', filtro_categoria_id: id };
+    expect(admin('POST', '/inventarios/', dados).status).toBeLessThan(300);
+    expect(admin('DELETE', `/categorias/${id}`).status).toBe(400);
   });
 
   it('usuário: cria com setor e e-mail, altera, tira o setor e recusa repetido', () => {
