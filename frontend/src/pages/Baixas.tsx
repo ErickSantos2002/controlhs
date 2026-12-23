@@ -710,14 +710,7 @@ const Baixas: React.FC = () => {
       </div>
 
       {/* Modais */}
-      <BaixaModal
-        isOpen={modalCriar}
-        onClose={() => setModalCriar(false)}
-        onSuccess={() => {
-          setModalCriar(false);
-          refreshData();
-        }}
-      />
+      <BaixaModal aberto={modalCriar} aoFechar={() => setModalCriar(false)} />
 
       <BaixaDetalhes
         baixa={modalDetalhes}

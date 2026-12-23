@@ -1,208 +1,121 @@
-import React, { useState, useEffect } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import toast from 'react-hot-toast';
-import { mensagemDeErro } from '../lib/erros';
-import { X } from 'lucide-react';
 import { useBaixas } from '../context/BaixasContext';
-import type { BaixaCreate } from '../types/baixas.types';
+import { usePatrimonios } from '../context/PatrimoniosContext';
+import { mensagemDeErro } from '../lib/erros';
+import { bensParaEscolher } from '../lib/patrimonios';
+import { calcularStatusBaixa, TIPO_BAIXA_LABELS } from '../types/baixas.types';
+import { SeletorDaLista } from './SeletorDaLista';
+import { Alert, Button, Modal, ModalFooter, SelectMenu, Textarea } from './ui';
 
-interface BaixaModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
+interface JanelaProps {
+  aoFechar: () => void;
+}
+type Erros = { bem?: string; motivo?: string };
+
+const TIPOS = Object.entries(TIPO_BAIXA_LABELS).map(([value, label]) => ({ value, label }));
+
+export default function BaixaModal({ aberto, ...props }: JanelaProps & { aberto: boolean }) {
+  // Montar a cada abertura já começa com o formulário limpo.
+  return aberto ? <Janela {...props} /> : null;
 }
 
-const BaixaModal: React.FC<BaixaModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccess,
-}) => {
-  const { patrimonios, createBaixa } = useBaixas();
+function Janela({ aoFechar }: JanelaProps) {
+  const { patrimonios } = usePatrimonios();
+  const { baixas, createBaixa } = useBaixas();
+  const [bem, setBem] = useState<number>();
+  const [tipo, setTipo] = useState('descarte');
+  const [motivo, setMotivo] = useState('');
+  const [erros, setErros] = useState<Erros>({});
+  const [recusa, setRecusa] = useState<string | null>(null);
+  const [gravando, setGravando] = useState(false);
+  /** Vale já no segundo clique, antes de o botão ser desenhado desabilitado. */
+  const emCurso = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const bens = useMemo(() => bensParaEscolher(patrimonios), [patrimonios]);
 
-  const [formData, setFormData] = useState<BaixaCreate>({
-    patrimonio_id: 0,
-    tipo: 'descarte',
-    motivo: '',
-  });
+  function validar(): Erros {
+    const e: Erros = {};
+    if (!bem) e.bem = 'Selecione um patrimônio';
+    // A API não confere isso, e deixaria pedir duas.
+    else if (baixas.some((b) => b.patrimonio_id === bem && calcularStatusBaixa(b) === 'pendente'))
+      e.bem = 'Este patrimônio já possui uma baixa pendente';
+    if (!motivo.trim()) e.motivo = 'O motivo é obrigatório';
+    return e;
+  }
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
-
-  // Reset form quando abrir
-  useEffect(() => {
-    if (isOpen) {
-      setFormData({
-        patrimonio_id: 0,
-        tipo: 'descarte',
-        motivo: '',
-      });
-      setErrors({});
+  async function solicitar(evento: FormEvent) {
+    evento.preventDefault();
+    if (emCurso.current) return;
+    const novos = validar();
+    setErros(novos);
+    setRecusa(null);
+    if (!bem || Object.keys(novos).length > 0) {
+      requestAnimationFrame(() =>
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+      return;
     }
-  }, [isOpen]);
-
-  const validate = (): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    if (!formData.patrimonio_id || formData.patrimonio_id === 0) {
-      newErrors.patrimonio_id = 'Selecione um patrimônio';
-    }
-
-    if (!formData.tipo) {
-      newErrors.tipo = 'Selecione o tipo de baixa';
-    }
-
-    if (!formData.motivo?.trim()) {
-      newErrors.motivo = 'O motivo é obrigatório';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!validate()) return;
-
-    setSubmitting(true);
-
+    emCurso.current = true;
+    setGravando(true);
     try {
-      await createBaixa(formData);
-      onSuccess();
+      await createBaixa({ patrimonio_id: bem, tipo, motivo: motivo.trim() });
+      toast.success('Baixa solicitada. Agora ela espera a aprovação.');
+      aoFechar();
     } catch (err) {
-      toast.error(mensagemDeErro(err, 'Não foi possível registrar a baixa.'));
+      setRecusa(mensagemDeErro(err, 'Não foi possível solicitar a baixa.'));
     } finally {
-      setSubmitting(false);
+      emCurso.current = false;
+      setGravando(false);
     }
-  };
-
-  if (!isOpen) return null;
+  }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative bg-white dark:bg-[#1e1e1e] rounded-xl max-w-2xl w-full mx-4 shadow-2xl border border-gray-200 dark:border-[#2d2d2d]">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-[#2d2d2d]">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-[#facc15]">
-              Registrar Baixa Patrimonial
-            </h2>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#2a2a2a] transition-colors"
-            >
-              <X className="w-5 h-5 text-gray-500" />
-            </button>
-          </div>
+    <Modal
+      open
+      size="lg"
+      title="Nova baixa"
+      onClose={() => {
+        if (!gravando) aoFechar();
+      }}
+    >
+      <form ref={formRef} noValidate onSubmit={solicitar} className="space-y-4 text-sm text-conteudo">
+        {recusa && <Alert variant="danger">{recusa}</Alert>}
+        <SeletorDaLista
+          rotulo="Patrimônio *"
+          itens={bens}
+          valor={bem}
+          erro={erros.bem}
+          aoMudar={(id) => {
+            setBem(id);
+            setErros((e) => ({ ...e, bem: undefined }));
+          }}
+        />
+        <SelectMenu label="Tipo de baixa *" options={TIPOS} value={tipo} onChange={setTipo} />
+        <Textarea
+          label="Motivo *"
+          className="max-sm:text-base"
+          rows={3}
+          value={motivo}
+          error={erros.motivo}
+          onChange={(e) => {
+            setMotivo(e.target.value);
+            setErros((x) => ({ ...x, motivo: undefined }));
+          }}
+        />
+        <p className="text-conteudo-muted">
+          O bem só passa a constar como baixado depois que um administrador aprovar.
+        </p>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {/* Patrimônio */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Patrimônio *
-              </label>
-              <select
-                value={formData.patrimonio_id}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    patrimonio_id: parseInt(e.target.value),
-                  })
-                }
-                className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 border ${
-                  errors.patrimonio_id
-                    ? 'border-red-500'
-                    : 'border-gray-300 dark:border-[#3a3a3a]'
-                } focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
-              >
-                <option value={0}>Selecione um patrimônio</option>
-                {patrimonios
-                  .filter((p) => p.status !== 'baixado')
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nome}
-                      {p.numero_serie ? ` (${p.numero_serie})` : ''}
-                    </option>
-                  ))}
-              </select>
-              {errors.patrimonio_id && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.patrimonio_id}
-                </p>
-              )}
-            </div>
-
-            {/* Tipo de Baixa */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Tipo de Baixa *
-              </label>
-              <select
-                value={formData.tipo}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    tipo: e.target.value,
-                  })
-                }
-                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-[#3a3a3a] focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="descarte">Descarte</option>
-                <option value="perda">Perda</option>
-                <option value="venda">Venda</option>
-                <option value="doacao">Doação</option>
-              </select>
-            </div>
-
-            {/* Motivo */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Motivo *
-              </label>
-              <textarea
-                value={formData.motivo}
-                onChange={(e) =>
-                  setFormData({ ...formData, motivo: e.target.value })
-                }
-                rows={3}
-                placeholder="Descreva o motivo da baixa..."
-                className={`w-full px-3 py-2 rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 border ${
-                  errors.motivo
-                    ? 'border-red-500'
-                    : 'border-gray-300 dark:border-[#3a3a3a]'
-                } focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
-              />
-              {errors.motivo && (
-                <p className="text-red-500 text-sm mt-1">{errors.motivo}</p>
-              )}
-            </div>
-
-            {/* Botões */}
-            <div className="flex gap-3 justify-end pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-[#2a2a2a] border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-[#333333] transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {submitting ? 'Registrando...' : 'Registrar Baixa'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+        <ModalFooter className="flex-wrap">
+          <Button type="button" variant="secondary" disabled={gravando} onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={gravando}>
+            Solicitar baixa
+          </Button>
+        </ModalFooter>
+      </form>
+    </Modal>
   );
-};
-
-export default BaixaModal;
+}

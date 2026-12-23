@@ -146,3 +146,10 @@ export function totalizar(bens: Patrimonio[]) {
 
 export const emReais = (valor?: number | null) =>
   (valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Os bens não baixados, como `nome (série)` e em ordem alfabética, para um seletor. */
+export const bensParaEscolher = (bens: Patrimonio[]) =>
+  bens
+    .filter((b) => b.status !== 'baixado')
+    .map((b) => ({ id: b.id, nome: b.numero_serie ? `${b.nome} (${b.numero_serie})` : b.nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

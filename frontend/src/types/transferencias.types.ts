@@ -294,24 +294,6 @@ export interface TransferenciasKPIs {
 }
 
 /**
- * Interface para dados do wizard de nova transferência
- */
-export interface WizardTransferenciaData {
-  // Step 1
-  patrimonio_id?: number;
-  patrimonio?: Patrimonio;
-
-  // Step 2
-  setor_destino_id?: number;
-  responsavel_destino_id?: number;
-  motivo?: string;
-
-  // Dados automáticos
-  setor_origem_id?: number;
-  responsavel_origem_id?: number;
-}
-
-/**
  * Interface para exportação Excel
  * 🆕 Adicionados novos campos
  */
@@ -358,15 +340,6 @@ export const STATUS_LABELS: Record<TransferenciaStatus, string> = {
   concluida: 'Concluída',
   rejeitada: 'Rejeitada',
 };
-
-/**
- * Passos do wizard
- */
-export enum WizardStep {
-  SELECAO_PATRIMONIO = 1,
-  DESTINO_TRANSFERENCIA = 2,
-  CONFIRMACAO = 3,
-}
 
 /**
  * Opções de itens por página

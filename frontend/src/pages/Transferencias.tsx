@@ -1056,14 +1056,7 @@ const Transferencias: React.FC = () => {
       )}
 
       {/* Modais */}
-      <TransferenciaModal
-        isOpen={modalCriar}
-        onClose={() => setModalCriar(false)}
-        onSuccess={() => {
-          setModalCriar(false);
-          refreshData();
-        }}
-      />
+      <TransferenciaModal aberto={modalCriar} aoFechar={() => setModalCriar(false)} />
 
       <TransferenciaDetalhes
         transferencia={modalDetalhes}
