@@ -124,18 +124,24 @@ describe('janela do patrimônio', () => {
     expect(texto()).toContain('fulano');
     await digitar('Nome *', 'Mesa nova');
     await clicar('Salvar');
-    expect(updatePatrimonio).toHaveBeenCalledWith(7, {
-      nome: 'Mesa nova',
-      descricao: 'de canto',
-      numero_serie: 'S1',
-      categoria_id: 1,
-      setor_id: 2,
-      responsavel_id: 3,
-      data_aquisicao: '2024-01-10',
-      valor_aquisicao: 100,
-      valor_atual: 50,
-      status: 'manutencao',
-    });
+    // Só o que mudou: o resto pode ter sido alterado por outra pessoa enquanto
+    // a janela estava aberta, e regravar o valor antigo desfaria isso.
+    expect(updatePatrimonio).toHaveBeenCalledWith(7, { nome: 'Mesa nova' });
+  });
+
+  it('editar um bem sem descrição nem série não grava esses campos', async () => {
+    updatePatrimonio.mockResolvedValue(bem);
+    await abrir({ ...bem, descricao: undefined, numero_serie: undefined });
+    await digitar('Valor atual (R$) *', '40');
+    await clicar('Salvar');
+    expect(updatePatrimonio).toHaveBeenCalledWith(7, { valor_atual: 40 });
+  });
+
+  it('salvar sem mudar nada só fecha', async () => {
+    await abrir(bem);
+    await clicar('Salvar');
+    expect(updatePatrimonio).not.toHaveBeenCalled();
+    expect(aoFechar).toHaveBeenCalledTimes(1);
   });
 
   it('erro da API aparece e o que foi digitado fica', async () => {

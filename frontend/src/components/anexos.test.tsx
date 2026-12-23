@@ -167,4 +167,16 @@ describe('anexos', () => {
     expect(toast.error).toHaveBeenCalledWith('Não foi possível excluir o anexo.');
     expect(texto()).toContain('1 anexo');
   });
+
+  it('dá para escolher o arquivo pelo teclado', async () => {
+    await abrir();
+    await clicar('Adicionar anexo');
+    const abriu = vi.fn();
+    document.querySelector<HTMLInputElement>('input[type="file"]')!.click = abriu;
+    expect(botao('Escolher arquivo').tabIndex).toBe(0);
+    await clicar('Escolher arquivo');
+    expect(abriu).toHaveBeenCalledTimes(1);
+    await escolherArquivo(arquivo());
+    expect(temBotao('Escolher arquivo')).toBe(false);
+  });
 });

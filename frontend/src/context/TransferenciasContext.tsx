@@ -13,12 +13,12 @@ import {
   listTransferencias,
   createTransferencia as apiCreateTransferencia,
   deleteTransferencia as apiDeleteTransferencia,
-  createLog,
   // 🆕 NOVOS IMPORTS
   aprovarTransferencia as apiAprovarTransferencia,
   rejeitarTransferencia as apiRejeitarTransferencia,
   efetivarTransferencia as apiEfetivarTransferencia,
 } from '../services/controlapi';
+import { registrarNoLog } from '../lib/registro';
 import type {
   Transferencia,
   TransferenciaCreate,
@@ -233,7 +233,7 @@ export const TransferenciasProvider: React.FC<{
     async (data: TransferenciaCreate): Promise<void> => {
       const nova: Transferencia = await apiCreateTransferencia(data);
       aplicar((lista) => [...lista, nova]);
-      await createLog({
+      await registrarNoLog({
         acao: 'criar_transferencia',
         entidade: 'transferencia',
         entidade_id: nova.id,
@@ -247,7 +247,7 @@ export const TransferenciasProvider: React.FC<{
     async (id: number): Promise<void> => {
       await apiDeleteTransferencia(id);
       aplicar((lista) => lista.filter((t) => t.id !== id));
-      await createLog({
+      await registrarNoLog({
         acao: 'excluir_transferencia',
         entidade: 'transferencia',
         entidade_id: id,

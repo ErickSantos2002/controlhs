@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import { usePatrimonios } from '../context/PatrimoniosContext';
 import { mensagemDeErro } from '../lib/erros';
-import type { Patrimonio, PatrimonioCreate } from '../types/patrimonios.types';
+import type { Patrimonio, PatrimonioCreate, PatrimonioUpdate } from '../types/patrimonios.types';
 import { SeletorDaLista } from './SeletorDaLista';
 import { Alert, Button, Input, Modal, ModalFooter, SelectMenu, Textarea } from './ui';
 
@@ -48,6 +48,24 @@ const inicial = (bem: Patrimonio | null): Formulario => ({
   valor_atual: String(bem?.valor_atual ?? ''),
 });
 
+const paraGravar = (f: Formulario): PatrimonioCreate => ({
+  ...f,
+  nome: f.nome.trim(),
+  valor_aquisicao: Number(f.valor_aquisicao),
+  valor_atual: Number(f.valor_atual),
+});
+
+/**
+ * Só o que mudou nesta janela. O bem pode ter sido transferido ou baixado por
+ * outra pessoa com ela aberta: mandar tudo desfaria isso sem ninguém ver.
+ */
+function mudancas(form: Formulario, original: Formulario): PatrimonioUpdate {
+  const antes = paraGravar(original);
+  return Object.fromEntries(
+    Object.entries(paraGravar(form)).filter(([c, v]) => v !== antes[c as keyof PatrimonioCreate]),
+  );
+}
+
 /** Hoje no relógio da pessoa, em AAAA-MM-DD. */
 const hoje = () => new Date().toLocaleDateString('sv-SE');
 
@@ -81,7 +99,8 @@ export function PatrimonioModal({ aberto, ...props }: JanelaProps & { aberto: bo
 
 function Janela({ bem, aoFechar, aoSalvar }: JanelaProps) {
   const { categorias, setores, usuarios, createPatrimonio, updatePatrimonio } = usePatrimonios();
-  const [form, setForm] = useState(() => inicial(bem));
+  const [original] = useState(() => inicial(bem));
+  const [form, setForm] = useState(original);
   const [erros, setErros] = useState<Erros>({});
   const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -114,15 +133,14 @@ function Janela({ bem, aoFechar, aoSalvar }: JanelaProps) {
       return;
     }
 
-    const dados: PatrimonioCreate = {
-      ...form,
-      nome: form.nome.trim(),
-      valor_aquisicao: Number(form.valor_aquisicao),
-      valor_atual: Number(form.valor_atual),
-    };
+    const mudou = mudancas(form, original);
+    if (bem && Object.keys(mudou).length === 0) {
+      aoFechar();
+      return;
+    }
     setSalvando(true);
     try {
-      const salvo = bem ? await updatePatrimonio(bem.id, dados) : await createPatrimonio(dados);
+      const salvo = bem ? await updatePatrimonio(bem.id, mudou) : await createPatrimonio(paraGravar(form));
       toast.success(bem ? 'Patrimônio atualizado.' : 'Patrimônio cadastrado.');
       aoSalvar(salvo);
     } catch (err) {

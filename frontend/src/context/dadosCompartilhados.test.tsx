@@ -211,4 +211,17 @@ describe('dados compartilhados', () => {
     expect([bens.error, transf.error, baixas.error]).toEqual([null, null, null]);
     expect(bens.patrimonios).toEqual([bem]);
   });
+
+  it('gravou, mas o registro no log falhou: não diz que deu errado', async () => {
+    await abrir(admin);
+    api.createLog.mockRejectedValue(new Error('caiu'));
+    api.createBaixa.mockResolvedValue({ id: 9, patrimonio_id: 1 });
+    api.createTransferencia.mockResolvedValue({ ...transferencia, id: 10 });
+    await act(async () => {
+      await baixas.createBaixa({ patrimonio_id: 1, tipo: 'perda', motivo: 'x' } as never);
+      await transf.createTransferencia({ patrimonio_id: 1 } as never);
+    });
+    expect(baixas.baixas.map((b) => b.id)).toContain(9);
+    expect(transf.transferencias.map((t) => t.id)).toContain(10);
+  });
 });

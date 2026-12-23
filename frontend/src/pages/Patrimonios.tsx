@@ -161,7 +161,6 @@ export default function Patrimonios() {
 
   /** Filtro por ID: `'todos'` é o seletor vazio. */
   const porId = (nome: 'categoria' | 'setor' | 'responsavel') => ({
-    variante: 'filter' as const,
     valor: filtros[nome] === 'todos' ? undefined : Number(filtros[nome]),
     aoMudar: (escolhido?: number) => filtrar({ [nome]: escolhido ? String(escolhido) : 'todos' }),
   });
@@ -205,18 +204,24 @@ export default function Patrimonios() {
         ativosEmMais={ativosEmMais}
         filtros={
           <>
-            <SeletorDaLista
-              rotulo="Categoria"
-              vazio="Todas as categorias"
-              itens={categorias}
-              {...porId('categoria')}
-            />
-            <SeletorDaLista
-              rotulo="Setor"
-              vazio="Todos os setores"
-              itens={setores}
-              {...porId('setor')}
-            />
+            <div>
+              <SeletorDaLista
+                rotulo="Categoria"
+                variante="filter"
+                vazio="Todas as categorias"
+                itens={categorias}
+                {...porId('categoria')}
+              />
+            </div>
+            <div>
+              <SeletorDaLista
+                rotulo="Setor"
+                variante="filter"
+                vazio="Todos os setores"
+                itens={setores}
+                {...porId('setor')}
+              />
+            </div>
             <div>
               <SelectMenu
                 aria-label="Status"

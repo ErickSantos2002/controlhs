@@ -14,8 +14,8 @@ import {
   createBaixa as apiCreateBaixa,
   aprovarBaixa as apiAprovarBaixa,
   rejeitarBaixa as apiRejeitarBaixa,
-  createLog,
 } from '../services/controlapi';
+import { registrarNoLog } from '../lib/registro';
 import type {
   Baixa,
   BaixaCreate,
@@ -187,7 +187,7 @@ export const BaixasProvider: React.FC<{
     async (data: BaixaCreate): Promise<void> => {
       const nova: Baixa = await apiCreateBaixa(data);
       aplicar((lista) => [...lista, nova]);
-      await createLog({
+      await registrarNoLog({
         acao: 'criar_baixa',
         entidade: 'baixa',
         entidade_id: nova.id,
@@ -208,7 +208,7 @@ export const BaixasProvider: React.FC<{
       trocar(aprovada);
       // A própria API marca o bem como baixado; aqui só se busca de novo.
       await recarregarBens();
-      await createLog({
+      await registrarNoLog({
         acao: 'aprovar_baixa',
         entidade: 'baixa',
         entidade_id: id,
@@ -222,7 +222,7 @@ export const BaixasProvider: React.FC<{
     async (id: number, motivo: string): Promise<void> => {
       const rejeitada: Baixa = await apiRejeitarBaixa(id, { motivo_rejeicao: motivo });
       trocar(rejeitada);
-      await createLog({
+      await registrarNoLog({
         acao: 'rejeitar_baixa',
         entidade: 'baixa',
         entidade_id: id,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import { mensagemDeErro } from '../lib/erros';
@@ -28,6 +28,7 @@ export function AnexoUpload({ patrimonioId, baixaId, aoCancelar, aoEnviar }: Ane
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [arquivo] = arquivos;
+  const areaRef = useRef<HTMLDivElement>(null);
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -55,7 +56,7 @@ export function AnexoUpload({ patrimonioId, baixaId, aoCancelar, aoEnviar }: Ane
   return (
     <form onSubmit={enviar} className="space-y-4 rounded-xl border border-borda bg-surface p-4">
       {erro && <Alert variant="danger">{erro}</Alert>}
-      <div className="space-y-1.5">
+      <div ref={areaRef} className="space-y-1.5">
         {/* Com um arquivo escolhido o kit ignoraria o segundo: remova para trocar. */}
         <FileUpload
           files={arquivos}
@@ -68,6 +69,20 @@ export function AnexoUpload({ patrimonioId, baixaId, aoCancelar, aoEnviar }: Ane
         <p className="text-xs text-conteudo-muted">
           Aceita {ALLOWED_FILE_EXTENSIONS.join(', ').toUpperCase()}.
         </p>
+        {/* A área do kit só responde ao mouse; este botão atende o teclado. */}
+        {!arquivo && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={enviando}
+            onClick={() =>
+              areaRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()
+            }
+          >
+            Escolher arquivo
+          </Button>
+        )}
       </div>
       <SelectMenu label="Tipo" options={TIPOS} value={tipo} onChange={setTipo} />
       <Textarea
