@@ -16,6 +16,7 @@ export type TipoInventario = 'geral' | 'por_setor' | 'por_categoria';
  * Situação de um item dentro do inventário
  */
 export type SituacaoItem =
+  | 'pendente'
   | 'encontrado'
   | 'nao_encontrado'
   | 'divergencia'

@@ -41,6 +41,40 @@ describe('API simulada', () => {
     expect(responder('POST', '/patrimonios/', {}, 'simulado-admin').status).toBe(501);
   });
 
+  type Item = { id: number; situacao: string; observacoes: string | null };
+  const gravar = (caminho: string, corpo: unknown, metodo = 'PUT') =>
+    responder(metodo, caminho, corpo, 'simulado-admin');
+  const itensDe = (id: number) =>
+    responder('GET', `/inventarios/${id}/itens`, null, 'simulado-admin').corpo as Item[];
+
+  it('grava a conferência em memória, preservando o que não veio', () => {
+    const alvo = { ...itensDe(1).find((i) => i.situacao === 'divergencia')! };
+    const r = gravar(`/inventarios/1/itens/${alvo.id}`, { situacao: 'conferido' });
+    expect(r.status).toBe(200);
+    expect(r.corpo).toMatchObject({
+      situacao: 'conferido',
+      observacoes: alvo.observacoes,
+      conferido_por: 1,
+    });
+    expect(itensDe(1).find((i) => i.id === alvo.id)!.situacao).toBe('conferido');
+  });
+
+  it('sessão fechada recusa a conferência', () => {
+    const item = itensDe(2)[0];
+    expect(gravar(`/inventarios/2/itens/${item.id}`, { situacao: 'conferido' }).status).toBe(400);
+    expect(gravar('/inventarios/2/finalizar', {}, 'POST').status).toBe(400);
+  });
+
+  it('item de outra sessão não existe, e a observação "falha" falha', () => {
+    expect(gravar(`/inventarios/1/itens/${itensDe(2)[0].id}`, {}).status).toBe(404);
+    expect(gravar(`/inventarios/1/itens/${itensDe(1)[0].id}`, { observacoes: 'falha' }).status).toBe(500);
+  });
+
+  it('finalizar fecha a sessão', () => {
+    expect(gravar('/inventarios/1/finalizar', {}, 'POST').corpo).toMatchObject({ status: 'concluido' });
+    expect(gravar('/inventarios/1/cancelar', {}, 'POST').status).toBe(400);
+  });
+
   it('rota desconhecida responde 404, nunca repassa', () => {
     expect(responder('GET', '/nao-existe', null, 'simulado-admin').status).toBe(404);
   });
