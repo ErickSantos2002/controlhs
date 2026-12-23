@@ -720,11 +720,13 @@ const Baixas: React.FC = () => {
       />
 
       <BaixaDetalhes
-        isOpen={!!modalDetalhes}
-        onClose={() => setModalDetalhes(null)}
         baixa={modalDetalhes}
-        onAprovar={handleAprovar}
-        onRejeitar={handleRejeitar}
+        aoFechar={() => setModalDetalhes(null)}
+        aoDecidir={(decisao) => {
+          if (modalDetalhes)
+            void (decisao === 'aprovar' ? handleAprovar : handleRejeitar)(modalDetalhes);
+          setModalDetalhes(null);
+        }}
       />
     </div>
   );

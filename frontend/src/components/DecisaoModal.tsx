@@ -9,6 +9,7 @@ import { mensagemDeErro } from '../lib/erros';
 import { deParaTexto } from '../lib/transferencias';
 import type { Baixa } from '../types/baixas.types';
 import type { Transferencia } from '../types/transferencias.types';
+import { Ficha } from './Ficha';
 import { Alert, Button, Checkbox, Modal, ModalFooter, Textarea } from './ui';
 
 export type Pedido =
@@ -188,14 +189,5 @@ function Resumo({ pedido }: { pedido: Pedido }) {
       : ([['Tipo', rotuloDoTipo(pedido.dado.tipo)]] as [string, string][])),
     ['Motivo', dado.motivo || '—'],
   ];
-  return (
-    <dl className="space-y-2 rounded-xl border border-borda bg-surface-elevated p-4">
-      {linhas.map(([rotulo, valor]) => (
-        <div key={rotulo} className="sm:flex sm:gap-3">
-          <dt className="shrink-0 text-conteudo-muted sm:w-28">{rotulo}</dt>
-          <dd className="min-w-0 whitespace-pre-line break-words">{valor}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Ficha linhas={linhas} />;
 }

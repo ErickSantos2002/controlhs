@@ -108,8 +108,8 @@ describe('histórico do bem', () => {
   it('abre os detalhes só para ver, sem aprovar, rejeitar ou efetivar', async () => {
     await abrir();
     for (const [botao, titulo] of [
-      ['Ver detalhes da transferência #5', 'Detalhes da Transferência'],
-      ['Ver detalhes da baixa #8', 'Detalhes da Baixa'],
+      ['Ver detalhes da transferência #5', 'Andamento'],
+      ['Ver detalhes da baixa #8', 'Pedido'],
     ]) {
       await clicar(botao);
       expect(texto()).toContain(titulo);

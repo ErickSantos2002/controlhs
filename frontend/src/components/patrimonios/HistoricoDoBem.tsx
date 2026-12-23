@@ -82,13 +82,11 @@ export function HistoricoDoBem({ bemId }: { bemId: number }) {
 
       {/* Sem as funções de aprovar, rejeitar e efetivar, os botões não aparecem. */}
       <TransferenciaDetalhes
-        isOpen={aberto?.tipo === 'transferencia'}
-        onClose={fechar}
+        aoFechar={fechar}
         transferencia={aberto?.tipo === 'transferencia' ? aberto.dado : null}
       />
       <BaixaDetalhes
-        isOpen={aberto?.tipo === 'baixa'}
-        onClose={fechar}
+        aoFechar={fechar}
         baixa={aberto?.tipo === 'baixa' ? aberto.dado : null}
       />
     </>
@@ -114,7 +112,7 @@ function LinhaDaTransferencia({ dado: t }: { dado: Transferencia }) {
       <p className="text-xs text-conteudo-muted">
         {t.solicitante_id && `Pedida por ${pessoa(t.solicitante_id)}`}
         {t.solicitante_id && t.aprovado_por && ' · '}
-        {/* A API guarda em `aprovado_por` também quem rejeitou. */}
+        {/* A API de hoje não guarda quem rejeitou; se vier, mostra. */}
         {t.aprovado_por &&
           `${status === 'rejeitada' ? 'Rejeitada' : 'Aprovada'} por ${pessoa(t.aprovado_por)}`}
       </p>

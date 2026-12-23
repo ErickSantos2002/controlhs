@@ -14,14 +14,16 @@ import { Alert, Button, Spinner } from './ui';
 interface AnexosSectionProps {
   patrimonioId?: number;
   baixaId?: number;
+  /** Avisa quando a pergunta de excluir abre e fecha, para a janela de baixo ignorar o Esc. */
+  aoAbrirJanela?: (aberta: boolean) => void;
 }
 
 /** Anexos de um bem ou de uma baixa. Trocar de dono recomeça do zero. */
-export function AnexosSection({ patrimonioId, baixaId }: AnexosSectionProps) {
-  return <Secao key={`${patrimonioId}/${baixaId}`} patrimonioId={patrimonioId} baixaId={baixaId} />;
+export function AnexosSection(props: AnexosSectionProps) {
+  return <Secao key={`${props.patrimonioId}/${props.baixaId}`} {...props} />;
 }
 
-function Secao({ patrimonioId, baixaId }: AnexosSectionProps) {
+function Secao({ patrimonioId, baixaId, aoAbrirJanela }: AnexosSectionProps) {
   const [anexos, setAnexos] = useState<Anexo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -40,6 +42,9 @@ function Secao({ patrimonioId, baixaId }: AnexosSectionProps) {
   }, [patrimonioId, baixaId]);
 
   useEffect(() => void carregar(), [carregar]);
+
+  const perguntando = aExcluir !== null;
+  useEffect(() => aoAbrirJanela?.(perguntando), [perguntando, aoAbrirJanela]);
 
   async function excluir(anexo: Anexo) {
     setExcluindo(true);
@@ -110,7 +115,7 @@ function Secao({ patrimonioId, baixaId }: AnexosSectionProps) {
       )}
 
       <ConfirmDialog
-        aberto={aExcluir !== null}
+        aberto={perguntando}
         titulo="Excluir anexo"
         rotuloConfirmar="Excluir anexo"
         perigo

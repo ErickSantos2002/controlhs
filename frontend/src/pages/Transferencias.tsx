@@ -1066,12 +1066,16 @@ const Transferencias: React.FC = () => {
       />
 
       <TransferenciaDetalhes
-        isOpen={!!modalDetalhes}
-        onClose={() => setModalDetalhes(null)}
         transferencia={modalDetalhes}
-        onAprovar={handleAprovar}
-        onRejeitar={handleRejeitar}
-        onEfetivar={handleEfetivar}
+        aoFechar={() => setModalDetalhes(null)}
+        aoDecidir={(tipo) => {
+          if (modalDetalhes) setModalAprovacao({ transferencia: modalDetalhes, tipo });
+          setModalDetalhes(null);
+        }}
+        aoEfetivar={() => {
+          if (modalDetalhes) void handleEfetivar(modalDetalhes);
+          setModalDetalhes(null);
+        }}
       />
 
       {modalAprovacao && (

@@ -1,215 +1,113 @@
-import React from 'react';
-import { X, Check, XCircle, User, FileText } from 'lucide-react';
+import { useCallback, useRef } from 'react';
 import { useBaixas } from '../context/BaixasContext';
+import { usePatrimonios } from '../context/PatrimoniosContext';
+import { useNomes } from '../hooks/useNomes';
+import { rotuloDoTipo } from '../lib/baixas';
+import { mostrarIdDoBem } from '../lib/conferencia';
+import { dataEHora } from '../lib/datas';
+import { emReais } from '../lib/patrimonios';
+import { calcularStatusBaixa, type Baixa, type BaixaStatus } from '../types/baixas.types';
 import { AnexosSection } from './AnexosSection';
-import type { Baixa } from '../types/baixas.types';
-import {
-  STATUS_LABELS,
-  STATUS_COLORS,
-  TIPO_BAIXA_LABELS,
-  TIPO_BAIXA_COLORS,
-} from '../types/baixas.types';
+import { Ficha } from './Ficha';
+import { SeloDeStatus } from './SeloDeStatus';
+import { Button, Modal, ModalFooter } from './ui';
 
 interface BaixaDetalhesProps {
-  isOpen: boolean;
-  onClose: () => void;
+  /** Nula deixa a janela fechada. */
   baixa: Baixa | null;
-  onAprovar?: (baixa: Baixa) => void;
-  onRejeitar?: (baixa: Baixa) => void;
+  aoFechar: () => void;
+  /** Sem a função, a janela é só para ver. */
+  aoDecidir?: (decisao: 'aprovar' | 'rejeitar') => void;
 }
 
-const BaixaDetalhes: React.FC<BaixaDetalhesProps> = ({
-  isOpen,
-  onClose,
-  baixa,
-  onAprovar,
-  onRejeitar,
-}) => {
-  const { patrimonios, usuarios, getBaixaStatus, podeAprovar } = useBaixas();
-
-  if (!isOpen || !baixa) return null;
-
-  const status = getBaixaStatus(baixa);
-  const patrimonio = patrimonios.find((p) => p.id === baixa.patrimonio_id);
-  const aprovador = baixa.aprovado_por
-    ? usuarios.find((u) => u.id === baixa.aprovado_por)
-    : null;
-  const rejeitador = baixa.rejeitado_por
-    ? usuarios.find((u) => u.id === baixa.rejeitado_por)
-    : null;
-
-  const podeAprovarBaixa = podeAprovar(baixa) && status === 'pendente';
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative bg-white dark:bg-[#1e1e1e] rounded-xl max-w-2xl w-full mx-4 shadow-2xl border border-gray-200 dark:border-[#2d2d2d]">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-[#2d2d2d]">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-[#facc15]">
-                Detalhes da Baixa #{baixa.id}
-              </h2>
-              <div className="flex items-center gap-2 mt-2">
-                <span
-                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${STATUS_COLORS[status]}`}
-                >
-                  {STATUS_LABELS[status]}
-                </span>
-                <span
-                  className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${TIPO_BAIXA_COLORS[baixa.tipo]}`}
-                >
-                  {TIPO_BAIXA_LABELS[baixa.tipo]}
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-[#2a2a2a] transition-colors"
-            >
-              <X className="w-5 h-5 text-gray-500" />
-            </button>
-          </div>
-
-          {/* Content */}
-          <div className="p-6 space-y-6">
-            {/* Patrimônio */}
-            <div>
-              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
-                Patrimônio
-              </h3>
-              <p className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {patrimonio?.nome || 'N/A'}
-              </p>
-              {patrimonio?.numero_serie && (
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Nº Série: {patrimonio.numero_serie}
-                </p>
-              )}
-            </div>
-
-            {/* Informações da Baixa */}
-            <div className="grid grid-cols-2 gap-4">
-              {aprovador && (
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">
-                    <User className="w-4 h-4" />
-                    Aprovador
-                  </div>
-                  <p className="text-gray-900 dark:text-gray-100">
-                    {aprovador.username}
-                  </p>
-                  {baixa.data_aprovacao && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {new Date(baixa.data_aprovacao).toLocaleDateString('pt-BR')}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {rejeitador && (
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">
-                    <User className="w-4 h-4" />
-                    Rejeitado por
-                  </div>
-                  <p className="text-gray-900 dark:text-gray-100">
-                    {rejeitador.username}
-                  </p>
-                  {baixa.data_rejeicao && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      {new Date(baixa.data_rejeicao).toLocaleDateString('pt-BR')}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Motivo de Rejeição */}
-            {baixa.motivo_rejeicao && (
-              <div>
-                <div className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
-                  <FileText className="w-4 h-4" />
-                  Motivo da Rejeição
-                </div>
-                <p className="text-gray-900 dark:text-gray-100 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800">
-                  {baixa.motivo_rejeicao}
-                </p>
-              </div>
-            )}
-
-            {/* Motivo */}
-            <div>
-              <div className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
-                <FileText className="w-4 h-4" />
-                Motivo
-              </div>
-              <p className="text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-[#2a2a2a] p-3 rounded-lg">
-                {baixa.motivo}
-              </p>
-            </div>
-
-            {/* Seção de Anexos */}
-            <AnexosSection baixaId={baixa.id} />
-          </div>
-
-          {/* Footer com botões de ação */}
-          <div className="flex gap-3 justify-end p-6 border-t border-gray-200 dark:border-[#2d2d2d]">
-            {podeAprovarBaixa && onAprovar && onRejeitar && (
-              <>
-                <button
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        'Tem certeza que deseja rejeitar esta baixa?',
-                      )
-                    ) {
-                      onRejeitar(baixa);
-                      onClose();
-                    }
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2">
-                    <XCircle className="w-4 h-4" />
-                    Rejeitar
-                  </div>
-                </button>
-                <button
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        'Tem certeza que deseja aprovar esta baixa?',
-                      )
-                    ) {
-                      onAprovar(baixa);
-                      onClose();
-                    }
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 dark:bg-green-500 dark:hover:bg-green-600 rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-                >
-                  <div className="flex items-center gap-2">
-                    <Check className="w-4 h-4" />
-                    Aprovar
-                  </div>
-                </button>
-              </>
-            )}
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-[#2a2a2a] border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-[#333333] transition-colors"
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+const EXPLICACAO: Record<BaixaStatus, string> = {
+  pendente: 'Aguarda a decisão de um administrador.',
+  aprovada: 'O bem consta como baixado.',
+  rejeitada: 'O bem ficou como estava.',
 };
 
-export default BaixaDetalhes;
+export default function BaixaDetalhes(props: BaixaDetalhesProps) {
+  return props.baixa && <Janela {...props} b={props.baixa} />;
+}
+
+function Janela({ b, aoFechar, aoDecidir }: BaixaDetalhesProps & { b: Baixa }) {
+  const { patrimonios } = usePatrimonios();
+  const { podeAprovar } = useBaixas();
+  const nomes = useNomes();
+  const status = calcularStatusBaixa(b);
+  const bem = patrimonios.find((p) => p.id === b.patrimonio_id);
+
+  // O Esc chega a todas as janelas abertas, e a esta primeiro: com a pergunta
+  // de excluir anexo na frente, só a pergunta fecha.
+  const perguntando = useRef(false);
+  const aoAbrirJanela = useCallback((aberta: boolean) => {
+    perguntando.current = aberta;
+  }, []);
+
+  return (
+    <Modal
+      open
+      size="xl"
+      title={`Baixa #${b.id}`}
+      onClose={() => {
+        if (!perguntando.current) aoFechar();
+      }}
+    >
+      <div className="space-y-5 text-sm text-conteudo">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <SeloDeStatus dominio="baixa" status={status} />
+          <p>{EXPLICACAO[status]}</p>
+        </div>
+
+        <Ficha
+          titulo="Patrimônio"
+          linhas={[
+            ['Nome', nomes.bem(b.patrimonio_id)],
+            ['ID', mostrarIdDoBem(b.patrimonio_id)],
+            ['Número de série', nomes.serie(b.patrimonio_id)],
+            ['Valor atual', bem && emReais(bem.valor_atual ?? 0)],
+          ]}
+        />
+        <Ficha
+          titulo="Pedido"
+          linhas={[
+            ['Tipo', rotuloDoTipo(b.tipo)],
+            ['Motivo', b.motivo],
+            // A API não registra quem pediu.
+            ['Pedida em', dataEHora(b.criado_em ?? b.data_baixa)],
+          ]}
+        />
+        {status !== 'pendente' && (
+          <Ficha
+            titulo="Decisão"
+            linhas={[
+              status === 'aprovada'
+                ? [`Aprovada por ${nomes.pessoa(b.aprovado_por)}`, dataEHora(b.data_aprovacao)]
+                : [`Rejeitada por ${nomes.pessoa(b.rejeitado_por)}`, dataEHora(b.data_rejeicao)],
+              ['Motivo da rejeição', b.motivo_rejeicao],
+              ['Observações', b.observacoes],
+            ]}
+          />
+        )}
+
+        <AnexosSection baixaId={b.id} aoAbrirJanela={aoAbrirJanela} />
+
+        <ModalFooter className="flex-wrap">
+          <Button type="button" variant="secondary" onClick={aoFechar}>
+            Fechar
+          </Button>
+          {aoDecidir && status === 'pendente' && podeAprovar(b) && (
+            <>
+              <Button type="button" variant="danger" onClick={() => aoDecidir('rejeitar')}>
+                Rejeitar
+              </Button>
+              <Button type="button" onClick={() => aoDecidir('aprovar')}>
+                Aprovar
+              </Button>
+            </>
+          )}
+        </ModalFooter>
+      </div>
+    </Modal>
+  );
+}
