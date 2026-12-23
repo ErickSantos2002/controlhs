@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
+import { mensagemDeErro } from '../lib/erros';
 
 interface Estado<T> {
   dados: T;
@@ -47,8 +48,8 @@ export function useCarga<T>(buscar: () => Promise<T>, vazio: T) {
       let resultado: Partial<Estado<T>>;
       try {
         resultado = { dados: await buscar(), carregado: true };
-      } catch (err: any) {
-        resultado = { erro: err?.response?.data?.detail || SEM_CONEXAO };
+      } catch (err) {
+        resultado = { erro: mensagemDeErro(err, SEM_CONEXAO) };
       }
       // Quem esperava por esta rodada passa a esperar pela que a substituiu.
       if (minha !== rodada.current) return emAndamento.current ?? undefined;

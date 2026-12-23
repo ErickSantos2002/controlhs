@@ -20,12 +20,13 @@ import {
   Barcode,
 } from 'lucide-react';
 import { usePatrimonios } from '../context/PatrimoniosContext';
-import PatrimonioModal from '../components/PatrimonioModal';
+import { PatrimonioModal } from '../components/PatrimonioModal';
+import { ExcluirPatrimonio } from '../components/patrimonios/ExcluirPatrimonio';
+import { baixarEtiqueta } from '../lib/etiqueta';
+import toast from 'react-hot-toast';
 import PatrimonioDetalhes from '../components/PatrimonioDetalhes';
 import { useAuth } from '../hooks/useAuth';
 import * as XLSX from 'xlsx';
-import JsBarcode from 'jsbarcode';
-import logoHS2 from '../assets/HS2.ico';
 import type {
   Patrimonio,
   FiltrosPatrimonio,
@@ -50,7 +51,6 @@ const Patrimonios: React.FC = () => {
     setOrdenacao,
     loading,
     error,
-    deletePatrimonio,
     refreshData,
     atualizar,
   } = usePatrimonios();
@@ -78,9 +78,6 @@ const Patrimonios: React.FC = () => {
 
   // Busca local (com debounce)
   const [buscaLocal, setBuscaLocal] = useState('');
-
-  // Estados UI
-  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   // ========================================
   // PERMISSÕES
@@ -195,107 +192,8 @@ const Patrimonios: React.FC = () => {
     setShowDeleteConfirm(patrimonio);
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!showDeleteConfirm) return;
-
-    setDeletingId(showDeleteConfirm.id);
-    try {
-      await deletePatrimonio(showDeleteConfirm.id);
-      setShowDeleteConfirm(null);
-    } catch (err) {
-      console.error('Erro ao excluir patrimônio:', err);
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
   const handleGenerateBarcode = (patrimonio: Patrimonio) => {
-    try {
-      // Canvas temporário para gerar o código de barras
-      const tempCanvas = document.createElement('canvas');
-      JsBarcode(tempCanvas, codigoDoBem(patrimonio.id), {
-        format: 'CODE128',
-        width: 2,
-        height: 80,
-        displayValue: false,
-        margin: 0,
-      });
-
-      // Canvas final para o adesivo (formato retangular)
-      const finalCanvas = document.createElement('canvas');
-      const ctx = finalCanvas.getContext('2d');
-      if (!ctx) return;
-
-      // Dimensões do adesivo
-      const width = 500;
-      const height = 150;
-      finalCanvas.width = width;
-      finalCanvas.height = height;
-
-      // Fundo branco
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, width, height);
-
-      // Carrega o logo
-      const logo = new Image();
-      logo.src = logoHS2;
-
-      logo.onload = () => {
-        // Desenha o logo à esquerda (quadrado)
-        const logoSize = 100;
-        const logoX = 15;
-        const logoY = (height - logoSize) / 2;
-        ctx.drawImage(logo, logoX, logoY, logoSize, logoSize);
-
-        // Linha divisória vertical
-        ctx.strokeStyle = '#e5e7eb';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(135, 10);
-        ctx.lineTo(135, height - 10);
-        ctx.stroke();
-
-        // Desenha o código de barras à direita (centralizado)
-        const barcodeX = 155;
-        const barcodeY = 20;
-        const barcodeWidth = 300;
-        const barcodeHeight = 80;
-        ctx.drawImage(tempCanvas, barcodeX, barcodeY, barcodeWidth, barcodeHeight);
-
-        // Texto: ID (abaixo do código de barras)
-        ctx.fillStyle = '#1f2937';
-        ctx.font = 'bold 16px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(`ID: ${codigoDoBem(patrimonio.id)}`, barcodeX + barcodeWidth / 2, barcodeY + barcodeHeight + 25);
-
-        // Borda ao redor do adesivo
-        ctx.strokeStyle = '#d1d5db';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(1, 1, width - 2, height - 2);
-
-        // Download da imagem
-        finalCanvas.toBlob((blob) => {
-          if (blob) {
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `adesivo_patrimonio_${codigoDoBem(patrimonio.id)}_${patrimonio.nome.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-          }
-        });
-      };
-
-      logo.onerror = () => {
-        console.error('Erro ao carregar logo');
-        alert('Erro ao carregar o logo da empresa. Tente novamente.');
-      };
-    } catch (err) {
-      console.error('Erro ao gerar código de barras:', err);
-      alert('Erro ao gerar código de barras. Tente novamente.');
-    }
+    baixarEtiqueta(patrimonio).catch((err: Error) => toast.error(err.message));
   };
 
   // ✅ ADICIONADO: Lógica no limparFiltros
@@ -862,15 +760,10 @@ const Patrimonios: React.FC = () => {
                           {canDelete && (
                             <button
                               onClick={() => handleDeleteClick(patrimonio)}
-                              disabled={deletingId === patrimonio.id}
                               className="p-1 rounded hover:bg-gray-100 dark:hover:bg-[#3a3a3a] transition-colors disabled:opacity-50"
                               title="Excluir"
                             >
-                              {deletingId === patrimonio.id ? (
-                                <Loader2 className="w-4 h-4 text-red-600 animate-spin" />
-                              ) : (
-                                <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
-                              )}
+                              <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400" />
                             </button>
                           )}
                         </div>
@@ -1016,19 +909,18 @@ const Patrimonios: React.FC = () => {
       </div>
 
       {/* Modais */}
-      {(modalMode === 'create' || modalMode === 'edit') && (
-        <PatrimonioModal
-          isOpen={true}
-          onClose={() => {
-            setModalMode(null);
-            setPatrimonioSelecionado(null);
-          }}
-          patrimonio={modalMode === 'edit' ? patrimonioSelecionado : null}
-          onSuccess={() => {
-            refreshData();
-          }}
-        />
-      )}
+      <PatrimonioModal
+        aberto={modalMode === 'create' || modalMode === 'edit'}
+        bem={modalMode === 'edit' ? patrimonioSelecionado : null}
+        aoFechar={() => {
+          setModalMode(null);
+          setPatrimonioSelecionado(null);
+        }}
+        aoSalvar={() => {
+          setModalMode(null);
+          setPatrimonioSelecionado(null);
+        }}
+      />
 
       {modalMode === 'view' && (
         <PatrimonioDetalhes
@@ -1045,67 +937,11 @@ const Patrimonios: React.FC = () => {
         />
       )}
 
-      {/* Modal de confirmação de exclusão */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
-            onClick={() => setShowDeleteConfirm(null)}
-          />
-          <div className="flex min-h-full items-center justify-center p-4">
-            <div className="relative w-full max-w-md bg-white dark:bg-[#1e1e1e] rounded-lg shadow-xl p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                  <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-                </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  Confirmar Exclusão
-                </h3>
-              </div>
-
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
-                Tem certeza que deseja excluir o patrimônio{' '}
-                <strong>{showDeleteConfirm.nome}</strong>? Esta ação não pode
-                ser desfeita.
-              </p>
-
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => setShowDeleteConfirm(null)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300
-                    bg-white dark:bg-[#2a2a2a]
-                    border border-gray-300 dark:border-gray-600
-                    rounded-lg hover:bg-gray-50 dark:hover:bg-[#333333]
-                    transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDeleteConfirm}
-                  disabled={deletingId !== null}
-                  className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white
-                    bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600
-                    rounded-lg shadow-sm hover:shadow-md
-                    disabled:opacity-50 disabled:cursor-not-allowed
-                    transition-all duration-200"
-                >
-                  {deletingId ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Excluindo...
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="w-4 h-4" />
-                      Sim, Excluir
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ExcluirPatrimonio
+        bem={showDeleteConfirm}
+        aoFechar={() => setShowDeleteConfirm(null)}
+        aoExcluir={() => setShowDeleteConfirm(null)}
+      />
     </div>
   );
 };

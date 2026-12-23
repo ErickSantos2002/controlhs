@@ -6,7 +6,8 @@ import * as dados from './dados';
  *
  * Existe porque o `npm run dev` fala com a API de PRODUÇÃO. Aqui nada sai do
  * computador: o que não está previsto responde 404 e escrita responde 501. A
- * exceção é a conferência de inventário, que grava em memória até reiniciar.
+ * exceção são a conferência de inventário e os bens, que gravam em memória até
+ * reiniciar.
  */
 
 export interface Resposta {
@@ -76,6 +77,44 @@ function gravarConferencia(
   return ok(Object.assign(item, { conferido_por: usuarioId, data_conferencia: agora }));
 }
 
+/** Apaga da lista, no lugar: as listas são compartilhadas. */
+function apagar<T>(lista: T[], sai: (item: T) => boolean) {
+  for (let i = lista.length - 1; i >= 0; i--) if (sai(lista[i])) lista.splice(i, 1);
+}
+
+/** Criar, alterar e excluir bem. O nome "falha" simula erro. */
+function gravarBem(metodo: string, id: string | undefined, corpo: unknown): Resposta | null {
+  const dadosDoBem = (corpo ?? {}) as Partial<(typeof dados.patrimonios)[number]>;
+  const agora = new Date().toISOString();
+  if (dadosDoBem.nome === 'falha') return erro(500, 'Erro simulado');
+
+  if (metodo === 'POST' && !id) {
+    const proximo = Math.max(0, ...dados.patrimonios.map((b) => Number(b.id))) + 1;
+    const novo = {
+      ...{ descricao: null, numero_serie: null, status: 'ativo', criado_em: agora },
+      ...dadosDoBem,
+      id: String(proximo).padStart(4, '0'),
+      atualizado_em: agora,
+    } as (typeof dados.patrimonios)[number];
+    dados.patrimonios.push(novo);
+    return ok(novo);
+  }
+
+  const bem = dados.patrimonios.find((b) => Number(b.id) === Number(id));
+  if (!bem) return erro(404, 'Patrimônio não encontrado');
+  if (metodo === 'PUT') return ok(Object.assign(bem, dadosDoBem, { id: bem.id, atualizado_em: agora }));
+  if (metodo !== 'DELETE') return null;
+
+  const doBem = (i: { patrimonio_id: number }) => i.patrimonio_id === Number(id);
+  // A API de verdade esbarra na chave estrangeira e responde 500.
+  if (dados.transferencias.some(doBem)) return erro(500, 'Internal Server Error');
+  apagar(dados.baixas, doBem);
+  apagar(dados.anexos, doBem);
+  apagar(dados.itensDeInventario, doBem);
+  apagar(dados.patrimonios, (b) => b === bem);
+  return { status: 204, corpo: null };
+}
+
 export function responder(
   metodo: string,
   caminho: string,
@@ -100,7 +139,11 @@ export function responder(
   if (!usuario) return erro(401, 'Não autenticado');
   if (metodo !== 'GET') {
     const gravou =
-      recurso === 'inventarios' ? gravarConferencia(metodo, partes, corpo, usuario.id) : null;
+      recurso === 'inventarios'
+        ? gravarConferencia(metodo, partes, corpo, usuario.id)
+        : recurso === 'patrimonios'
+          ? gravarBem(metodo, id, corpo)
+          : null;
     return gravou ?? erro(501, 'Simulado: ainda não grava');
   }
 

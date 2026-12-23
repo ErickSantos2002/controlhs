@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect } from 'react';
 import toast from 'react-hot-toast';
+import { mensagemDeErro } from '../lib/erros';
 import {
   Plus,
   Download,
@@ -143,7 +144,7 @@ const Baixas: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao aprovar baixa:', err);
-      toast.error((err as any)?.response?.data?.detail || 'Não foi possível aprovar a baixa.');
+      toast.error(mensagemDeErro(err, 'Não foi possível aprovar a baixa.'));
     }
   };
 
@@ -156,7 +157,7 @@ const Baixas: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao rejeitar baixa:', err);
-      toast.error((err as any)?.response?.data?.detail || 'Não foi possível rejeitar a baixa.');
+      toast.error(mensagemDeErro(err, 'Não foi possível rejeitar a baixa.'));
     }
   };
 

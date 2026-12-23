@@ -38,7 +38,21 @@ describe('API simulada', () => {
   });
 
   it('escrita não finge que gravou', () => {
-    expect(responder('POST', '/patrimonios/', {}, 'simulado-admin').status).toBe(501);
+    expect(responder('POST', '/categorias/', {}, 'simulado-admin').status).toBe(501);
+  });
+
+  it('grava bens em memória, com ID de quatro dígitos', () => {
+    const novo = gravar('/patrimonios/', { nome: 'Novo' }, 'POST');
+    expect(novo).toMatchObject({ status: 200, corpo: { id: '0041', nome: 'Novo', status: 'ativo' } });
+    expect(gravar('/patrimonios/41', { nome: 'Outro' }).corpo).toMatchObject({ id: '0041', nome: 'Outro' });
+    expect(gravar('/patrimonios/41', { nome: 'falha' }).status).toBe(500);
+    expect(gravar('/patrimonios/41', null, 'DELETE').status).toBe(204);
+    expect(responder('GET', '/patrimonios/41', null, 'simulado-admin').status).toBe(404);
+  });
+
+  it('como a API, não exclui bem com transferência', () => {
+    expect(gravar('/patrimonios/1', null, 'DELETE').status).toBe(500);
+    expect(responder('GET', '/patrimonios/1', null, 'simulado-admin').status).toBe(200);
   });
 
   type Item = { id: number; situacao: string; observacoes: string | null };

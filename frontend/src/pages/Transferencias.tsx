@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
 import toast from 'react-hot-toast';
+import { mensagemDeErro } from '../lib/erros';
 import {
   Plus,
   Download,
@@ -206,7 +207,7 @@ const Transferencias: React.FC = () => {
       await refreshData();
     } catch (err) {
       console.error('Erro ao efetivar transferência:', err);
-      toast.error((err as any)?.response?.data?.detail || 'Não foi possível efetivar a transferência.');
+      toast.error(mensagemDeErro(err, 'Não foi possível efetivar a transferência.'));
     } finally {
       setEfetivandoId(null);
     }
@@ -225,7 +226,7 @@ const Transferencias: React.FC = () => {
       setShowDeleteConfirm(null);
     } catch (err) {
       console.error('Erro ao excluir transferência:', err);
-      toast.error((err as any)?.response?.data?.detail || 'Não foi possível excluir a transferência.');
+      toast.error(mensagemDeErro(err, 'Não foi possível excluir a transferência.'));
     } finally {
       setDeletingId(null);
     }

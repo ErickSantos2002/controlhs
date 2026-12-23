@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import { mensagemDeErro } from '../lib/erros';
 import { X } from 'lucide-react';
 import { useBaixas } from '../context/BaixasContext';
 import type { BaixaCreate } from '../types/baixas.types';
@@ -67,8 +68,8 @@ const BaixaModal: React.FC<BaixaModalProps> = ({
     try {
       await createBaixa(formData);
       onSuccess();
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Não foi possível registrar a baixa.');
+    } catch (err) {
+      toast.error(mensagemDeErro(err, 'Não foi possível registrar a baixa.'));
     } finally {
       setSubmitting(false);
     }
