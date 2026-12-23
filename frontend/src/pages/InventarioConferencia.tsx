@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet';
@@ -48,9 +48,11 @@ function Conferencia({ id }: { id: number }) {
   const campo = useRef<HTMLInputElement>(null);
 
   const itens = useMemo(() => inventario?.itens ?? [], [inventario]);
+  // Com centenas de itens, a lista espera um instante para a digitação não travar.
+  const buscaDaLista = useDeferredValue(busca);
   const visiveis = useMemo(
-    () => recortarItens(itens, { busca, situacao, bemLido, fixados }),
-    [itens, busca, situacao, bemLido, fixados],
+    () => recortarItens(itens, { busca: buscaDaLista, situacao, bemLido, fixados }),
+    [itens, buscaDaLista, situacao, bemLido, fixados],
   );
 
   const buscar = useCallback((texto: string) => {
@@ -152,7 +154,8 @@ function Conferencia({ id }: { id: number }) {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    // O respiro de baixo deixa o último item sair de trás do botão da Central.
+    <div className="mx-auto max-w-5xl space-y-4 pb-16">
       <Helmet>
         <title>{`${inventario.titulo} | ControlHS`}</title>
       </Helmet>
@@ -238,7 +241,7 @@ function Conferencia({ id }: { id: number }) {
 
       {naoGravados.length > 0 && (
         <div data-falhas>
-          <Alert variant="danger" title="Não gravou. Marque de novo:">
+          <Alert variant="danger" title="Não gravou. Tente de novo em:">
             <ul>
               {naoGravados.map((i) => (
                 <li key={i.id} className="break-words">

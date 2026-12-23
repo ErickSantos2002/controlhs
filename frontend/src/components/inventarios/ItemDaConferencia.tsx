@@ -111,7 +111,7 @@ export const ItemDaConferencia = memo(function ItemDaConferencia({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11"
+          className="-mb-2 -ml-4 min-h-11"
           icon={
             item.observacoes ? (
               <Pencil size={16} aria-hidden="true" />

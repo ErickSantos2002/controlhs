@@ -30,7 +30,9 @@ Comandos rodam **de dentro** da pasta da parte.
 - frontend: `cd frontend && npm ci && npm run dev` (5173) / `npm run build`.
   **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**: dev local
   mexe em dado real. Para ver tela, use `npm run dev:simulado` (localhost:5174): API de
-  mentira (`frontend/simulado/`), sem gravar nada. Usuários `admin`, `gerente`, `gestor`,
+  mentira (`frontend/simulado/`). Só a conferência de inventário grava, em memória, até
+  reiniciar (a observação `falha` simula erro); o resto da escrita responde 501. Usuários
+  `admin`, `gerente`, `gestor`,
   `usuario`, com qualquer senha (`errada` simula o erro).
 - backend: `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload`.
   O `Settings` (`app/core/config.py`) lê `.env` do diretório atual e exige `DATABASE_URL` e
