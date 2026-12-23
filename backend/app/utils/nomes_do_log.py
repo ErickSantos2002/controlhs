@@ -32,16 +32,16 @@ ENTIDADES = {
 }
 
 
+# Como a tela mostra o registro sem usuário (`LogAuditoria.usuario`).
+SEM_USUARIO = "Sistema"
+
+
 def _simples(texto: str) -> str:
     """Sem acento e em minúsculas."""
     decomposto = unicodedata.normalize("NFD", texto)
     return "".join(c for c in decomposto if not unicodedata.combining(c)).lower()
 
 
-def codigos_com_nome(busca: str) -> tuple[list[str], list[str]]:
-    """As ações e as entidades cujo nome na tela contém o texto."""
-    alvo = _simples(busca)
-    return tuple(
-        [codigo for codigo, nome in nomes.items() if alvo in _simples(nome)]
-        for nomes in (ACOES, ENTIDADES)
-    )
+def combina(busca: str, *textos: str) -> bool:
+    """Se algum dos textos contém a busca, sem ligar para acento nem caixa."""
+    return any(_simples(busca) in _simples(texto) for texto in textos)

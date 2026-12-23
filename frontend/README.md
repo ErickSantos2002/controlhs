@@ -6,7 +6,7 @@ servida por nginx. A API fica em [`../backend`](../backend/), e as regras do pro
 
 ## Rodar
 
-Com Node 20 ou mais novo, dentro desta pasta:
+Com Node 22.22, 24.15 ou mais novo (os testes não rodam em versão anterior), dentro desta pasta:
 
 ```bash
 npm ci

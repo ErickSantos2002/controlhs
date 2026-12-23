@@ -9,7 +9,7 @@ from app.models.log_auditoria import LogAuditoria
 from app.models.user import User
 from app.schemas.log_auditoria import LogAuditoriaOut, LogAuditoriaListResponse
 from app.core.security import exigir_perfil
-from app.utils.nomes_do_log import codigos_com_nome
+from app.utils.nomes_do_log import ACOES, ENTIDADES, SEM_USUARIO, combina
 
 # Só leitura, e só do administrador: o log guarda dado de pessoa (troca de
 # e-mail). Quem grava é a própria API, com `registrar_log`; uma rota de escrita
@@ -77,17 +77,26 @@ def list_logs(
 
     busca = (busca or "").strip()
     if busca:
-        # No que está gravado, no nome que a tela mostra e em quem fez
-        acoes, entidades = codigos_com_nome(busca)
-        query = query.outerjoin(User, LogAuditoria.usuario_id == User.id).filter(
-            or_(
-                LogAuditoria.acao.ilike(f"%{busca}%"),
-                LogAuditoria.entidade.ilike(f"%{busca}%"),
-                LogAuditoria.acao.in_(acoes),
-                LogAuditoria.entidade.in_(entidades),
-                User.username.ilike(f"%{busca}%")
+        # No que está gravado, no nome que a tela mostra e em quem fez. A
+        # comparação é aqui, e não no banco, porque lá o acento conta; são
+        # poucas ações, entidades e pessoas diferentes.
+        condicoes = [
+            coluna.in_([
+                valor
+                for (valor,) in db.query(coluna).distinct()
+                if combina(busca, valor, nomes.get(valor, ""))
+            ])
+            for coluna, nomes in (
+                (LogAuditoria.acao, ACOES),
+                (LogAuditoria.entidade, ENTIDADES),
             )
-        )
+        ]
+        condicoes.append(LogAuditoria.usuario_id.in_([
+            id_ for id_, nome in db.query(User.id, User.username) if combina(busca, nome)
+        ]))
+        if combina(busca, SEM_USUARIO):
+            condicoes.append(LogAuditoria.usuario_id.is_(None))
+        query = query.filter(or_(*condicoes))
 
     # Contar total antes de paginar
     total = query.count()

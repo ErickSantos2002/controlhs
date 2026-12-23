@@ -2,6 +2,7 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, func, JSON
 from sqlalchemy.orm import relationship
 from app.utils.db import Base
+from app.utils.nomes_do_log import SEM_USUARIO
 
 class LogAuditoria(Base):
     __tablename__ = "logs_auditoria"
@@ -19,7 +20,7 @@ class LogAuditoria(Base):
     @property
     def usuario(self):
         """Retorna o nome do usuário que executou a ação"""
-        return self.usuario_rel.username if self.usuario_rel else "Sistema"
+        return self.usuario_rel.username if self.usuario_rel else SEM_USUARIO
 
     def __repr__(self):
         return f"<LogAuditoria(acao={self.acao!r}, entidade={self.entidade!r}, usuario_id={self.usuario_id})>"

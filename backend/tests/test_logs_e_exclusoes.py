@@ -62,6 +62,16 @@ def test_registros_do_mesmo_instante_saem_pelo_mais_novo(cliente, db, logar_como
     ("criar baixa", []),
     ("Solicitação de baixa", [5]),
     ("nada disso", []),
+    # A ação já gravada em português também se acha sem acento.
+    ("efetivacao de transferencia", [2]),
+    ("transferência", [2]),
+    ("SOLICITACAO", [5]),
+    # Quem fez: a pessoa, ou "Sistema" quando não há.
+    ("sistema", [1, 2, 4, 5]),
+    ("GESTOR77", [3]),
+    # Não são curingas: valem pelo que são.
+    ("%", []),
+    ("_", [1, 4, 5]),
 ])
 def test_busca_pelo_nome_que_a_tela_mostra(cliente, db, logar_como, busca, esperados):
     autor = User(id=77, username="gestor77", password_hash="x", role_id=1)
@@ -156,6 +166,18 @@ def test_escopo_de_inventario_nao_se_exclui(cliente, cadastros, logar_como, cami
 def test_sem_uso_se_exclui(cliente, cadastros, logar_como, caminho):
     logar_como("Gerente")
     assert cliente.delete(caminho).status_code == 204
+
+
+def test_busca_junto_com_o_filtro_de_usuario(cliente, db, logar_como):
+    db.add(User(id=77, username="gestor77", password_hash="x", role_id=1))
+    db.add_all([
+        LogAuditoria(id=1, acao="Criação", entidade="setores", usuario_id=77),
+        LogAuditoria(id=2, acao="Criação", entidade="setores"),
+    ])
+    db.commit()
+    logar_como("Administrador")
+    resposta = cliente.get("/logs/", params={"busca": "criacao", "usuario": "gestor"})
+    assert [l["id"] for l in resposta.json()["logs"]] == [1]
 
 
 def test_nomes_do_log_iguais_aos_da_tela():
