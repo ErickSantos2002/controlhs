@@ -4,6 +4,7 @@
   "main": "postcss.config.js",
   "scripts": {
     "dev": "vite",
+    "dev:simulado": "vite --mode simulado --port 5174 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run"
