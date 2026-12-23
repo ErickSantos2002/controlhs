@@ -94,7 +94,7 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 - **Toda rota exige login.** A API **não sobe** se alguma ficar sem `get_current_user`
   (trava no fim de `app/main.py`); pública de propósito vai em `ROTAS_PUBLICAS`. Os routers
   de domínio põem o login em `APIRouter(dependencies=...)`; perfil com `exigir_perfil(...)`.
-  Criar e alterar outro usuário: só Administrador.
+  Criar e alterar usuário, até a própria senha: só Administrador.
 - Perfis: Administrador (tudo; só ele aprova baixa, mexe em usuário e lê o log), Gerente
   (categorias, setores, inventários, pede baixa), Gestor (cadastra bem; aprova transferência do
   setor dele), Usuário (vê e pede transferência dos próprios bens). No front, `/logs` só para

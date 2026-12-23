@@ -72,10 +72,10 @@ def test_criar_com_email_repetido_e_recusado(cliente, db, como):
     assert r.status_code == 400
 
 
-def test_colaborador_nao_troca_o_proprio_email(cliente, db, como):
+def test_usuario_nao_troca_o_proprio_email_nem_a_senha(cliente, db, como):
     como(2)
     assert cliente.put("/users/2", json={"email": "meu@empresa.com"}).status_code == 403
-    assert cliente.put("/users/2", json={"password": "nova"}).status_code == 200
+    assert cliente.put("/users/2", json={"password": "nova"}).status_code == 403
 
 
 def test_lista_de_emails_so_para_administrador(cliente, db, como):

@@ -241,31 +241,16 @@ def update_user(
     user_id: int,
     user_in: UserUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(exigir_perfil("Administrador")),
 ):
     """
     Atualiza informações de um usuário.
 
-    Administrador altera qualquer usuário. Os demais só trocam a própria senha:
-    nome, perfil e setor ficam com o administrador.
+    Só administrador, inclusive a senha: ninguém troca a própria. Todos entram
+    pela Microsoft, e quem define senha, quando preciso, é o administrador.
     
     🆕 Agora permite atualizar o setor_id do usuário.
     """
-    eh_admin = current_user.role is not None and current_user.role.name == "Administrador"
-    if not eh_admin:
-        so_a_propria_senha = (
-            user_id == current_user.id
-            and user_in.username is None
-            and user_in.role_name is None
-            and user_in.setor_id is None
-            and "email" not in user_in.model_fields_set
-        )
-        if not so_a_propria_senha:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Seu perfil não tem permissão para esta ação.",
-            )
-
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
