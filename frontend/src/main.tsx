@@ -14,7 +14,6 @@ import { BaixasProvider } from './context/BaixasContext';
 import { CadastrosProvider } from './context/CadastrosContext';
 import { InventarioProvider } from './context/InventarioContext';
 import { LogsProvider } from './context/LogsContext';
-import { AnexosProvider } from './context/AnexosContext';
 import './styles/index.css'; // Importa o Tailwind e estilos globais
 
 // Contexts de dados. Cada um carrega só quando há token, e de novo quando ele
@@ -26,15 +25,13 @@ function ProvedoresDeDados({ children }: { children: ReactNode }) {
     <PatrimoniosProvider>
       <TransferenciasProvider>
         <BaixasProvider>
-          <AnexosProvider>
-            <CadastrosProvider>
-              <InventarioProvider>
-                <DashboardProvider>
-                  <LogsProvider>{children}</LogsProvider>
-                </DashboardProvider>
-              </InventarioProvider>
-            </CadastrosProvider>
-          </AnexosProvider>
+          <CadastrosProvider>
+            <InventarioProvider>
+              <DashboardProvider>
+                <LogsProvider>{children}</LogsProvider>
+              </DashboardProvider>
+            </InventarioProvider>
+          </CadastrosProvider>
         </BaixasProvider>
       </TransferenciasProvider>
     </PatrimoniosProvider>

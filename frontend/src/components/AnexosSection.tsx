@@ -1,172 +1,128 @@
-import React, { useState, useEffect } from 'react';
-import { FileText, Upload as UploadIcon, ChevronDown, ChevronUp } from 'lucide-react';
-import { useAnexos } from '../context/AnexosContext';
-import AnexoUpload from './AnexoUpload';
-import AnexosList from './AnexosList';
+import { useCallback, useEffect, useState } from 'react';
+import { Paperclip } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { mensagemDeErro } from '../lib/erros';
+import { deleteAnexo, listAnexos } from '../services/controlapi';
+import type { Anexo } from '../types/anexos.types';
+import { getFilenameFromPath } from '../types/anexos.types';
+import { AnexosList } from './AnexosList';
+import { AnexoUpload } from './AnexoUpload';
+import { ConfirmDialog } from './ConfirmDialog';
+import { Alert, Button, Spinner } from './ui';
 
+/** Um dos dois: a API recusa anexo de bem e de baixa ao mesmo tempo. */
 interface AnexosSectionProps {
   patrimonioId?: number;
   baixaId?: number;
-  showUploadByDefault?: boolean;
 }
 
-const AnexosSection: React.FC<AnexosSectionProps> = ({
-  patrimonioId,
-  baixaId,
-  showUploadByDefault = false,
-}) => {
-  const { listAnexos, anexos } = useAnexos();
+/** Anexos de um bem ou de uma baixa. Trocar de dono recomeça do zero. */
+export function AnexosSection({ patrimonioId, baixaId }: AnexosSectionProps) {
+  return <Secao key={`${patrimonioId}/${baixaId}`} patrimonioId={patrimonioId} baixaId={baixaId} />;
+}
 
-  // ========================================
-  // ESTADOS LOCAIS
-  // ========================================
+function Secao({ patrimonioId, baixaId }: AnexosSectionProps) {
+  const [anexos, setAnexos] = useState<Anexo[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [aExcluir, setAExcluir] = useState<Anexo | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
-  const [showUpload, setShowUpload] = useState(showUploadByDefault);
-  const [isExpanded, setIsExpanded] = useState(true);
-
-  // ========================================
-  // CARREGAR ANEXOS AO MONTAR
-  // ========================================
-
-  useEffect(() => {
-    // Se tiver patrimonioId, carrega anexos daquele patrimonio
-    // Se tiver apenas baixaId, carrega todos os anexos (filtro será aplicado localmente)
-    if (patrimonioId || baixaId) {
-      listAnexos(patrimonioId);
+  const carregar = useCallback(async () => {
+    setErro(null);
+    try {
+      setAnexos(
+        await listAnexos(baixaId ? { baixa_id: baixaId } : { patrimonio_id: patrimonioId }),
+      );
+    } catch (err) {
+      setErro(mensagemDeErro(err, 'Não foi possível carregar os anexos.'));
     }
-  }, [patrimonioId, baixaId, listAnexos]);
+  }, [patrimonioId, baixaId]);
 
-  // ========================================
-  // HANDLERS
-  // ========================================
+  useEffect(() => void carregar(), [carregar]);
 
-  const handleUploadSuccess = () => {
-    // Recarrega a lista após upload bem-sucedido
-    listAnexos(patrimonioId);
-    // Fecha o formulário de upload
-    setShowUpload(false);
-  };
-
-  const handleCancelUpload = () => {
-    setShowUpload(false);
-  };
-
-  // ========================================
-  // CONTAGEM DE ANEXOS
-  // ========================================
-
-  const anexosCount = anexos.filter((a) => {
-    if (patrimonioId && baixaId) {
-      return Number(a.patrimonio_id) === Number(patrimonioId) && Number(a.baixa_id) === Number(baixaId);
+  async function excluir(anexo: Anexo) {
+    setExcluindo(true);
+    try {
+      await deleteAnexo(anexo.id);
+      setAnexos((lista) => lista && lista.filter((a) => a.id !== anexo.id));
+      setAExcluir(null);
+      toast.success('Anexo excluído.');
+    } catch (err) {
+      toast.error(mensagemDeErro(err, 'Não foi possível excluir o anexo.'));
+    } finally {
+      setExcluindo(false);
     }
-    if (patrimonioId) {
-      return Number(a.patrimonio_id) === Number(patrimonioId);
-    }
-    if (baixaId) {
-      return Number(a.baixa_id) === Number(baixaId);
-    }
-    return false;
-  }).length;
+  }
 
-  // ========================================
-  // RENDER
-  // ========================================
+  if (erro)
+    return (
+      <Alert variant="danger">
+        <p>{erro}</p>
+        <Button size="sm" variant="secondary" className="mt-3" onClick={() => void carregar()}>
+          Tentar novamente
+        </Button>
+      </Alert>
+    );
+  if (!anexos)
+    return (
+      <div className="flex justify-center p-8">
+        <Spinner />
+      </div>
+    );
 
   return (
-    <div className="space-y-4">
-      {/* Header da Seção */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 text-lg font-semibold text-gray-800 dark:text-gray-200 hover:text-gray-600 dark:hover:text-gray-400 transition-colors"
-        >
-          <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-          <span>Anexos</span>
-          {anexosCount > 0 && (
-            <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-medium text-white bg-indigo-600 dark:bg-indigo-500 rounded-full">
-              {anexosCount}
-            </span>
-          )}
-          {isExpanded ? (
-            <ChevronUp className="w-5 h-5 text-gray-400" />
-          ) : (
-            <ChevronDown className="w-5 h-5 text-gray-400" />
-          )}
-        </button>
-
-        {/* Botão de Upload */}
-        {isExpanded && !showUpload && (
-          <button
-            onClick={() => setShowUpload(true)}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-          >
-            <UploadIcon className="w-4 h-4" />
-            Adicionar Anexo
-          </button>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-base font-semibold text-conteudo-heading">
+          <Paperclip className="h-4 w-4 text-conteudo-muted" aria-hidden />
+          {anexos.length === 0
+            ? 'Anexos'
+            : `${anexos.length} ${anexos.length === 1 ? 'anexo' : 'anexos'}`}
+        </h3>
+        {!enviando && (
+          <Button type="button" size="sm" variant="secondary" onClick={() => setEnviando(true)}>
+            Adicionar anexo
+          </Button>
         )}
       </div>
 
-      {/* Conteúdo Expandível */}
-      {isExpanded && (
-        <div className="bg-gray-50 dark:bg-[#2a2a2a] rounded-lg p-4 space-y-4">
-          {/* Formulário de Upload */}
-          {showUpload && (
-            <div className="bg-white dark:bg-[#1e1e1e] rounded-lg p-4 border border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                  Novo Anexo
-                </h3>
-              </div>
-              <AnexoUpload
-                patrimonioId={patrimonioId}
-                baixaId={baixaId}
-                onUploadSuccess={handleUploadSuccess}
-                onCancel={handleCancelUpload}
-              />
-            </div>
-          )}
-
-          {/* Lista de Anexos */}
-          <div>
-            {!showUpload && anexosCount === 0 ? (
-              <div className="text-center py-8">
-                <FileText className="w-12 h-12 mx-auto text-gray-400 dark:text-gray-500 mb-3" />
-                <p className="text-base font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Nenhum anexo cadastrado
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                  Adicione documentos, fotos ou arquivos relacionados
-                </p>
-                <button
-                  onClick={() => setShowUpload(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 rounded-lg transition-colors"
-                >
-                  <UploadIcon className="w-4 h-4" />
-                  Adicionar Primeiro Anexo
-                </button>
-              </div>
-            ) : (
-              <>
-                {anexosCount > 0 && (
-                  <div className="mb-3">
-                    <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {anexosCount} {anexosCount === 1 ? 'anexo' : 'anexos'}{' '}
-                      cadastrado{anexosCount === 1 ? '' : 's'}
-                    </h3>
-                  </div>
-                )}
-                <AnexosList
-                  patrimonioId={patrimonioId}
-                  baixaId={baixaId}
-                  showEmpty={false}
-                />
-              </>
-            )}
-          </div>
-        </div>
+      {enviando && (
+        <AnexoUpload
+          patrimonioId={patrimonioId}
+          baixaId={baixaId}
+          aoCancelar={() => setEnviando(false)}
+          aoEnviar={(novo) => {
+            setAnexos((lista) => [novo, ...(lista ?? [])]);
+            setEnviando(false);
+          }}
+        />
       )}
-    </div>
-  );
-};
 
-export default AnexosSection;
+      {anexos.length > 0 ? (
+        <AnexosList anexos={anexos} aoExcluir={setAExcluir} />
+      ) : (
+        !enviando && (
+          <p className="rounded-xl border border-dashed border-borda-control p-8 text-center text-sm text-conteudo-muted">
+            Nenhum anexo. Adicione a nota fiscal, o manual ou fotos.
+          </p>
+        )
+      )}
+
+      <ConfirmDialog
+        aberto={aExcluir !== null}
+        titulo="Excluir anexo"
+        rotuloConfirmar="Excluir anexo"
+        perigo
+        ocupado={excluindo}
+        aoConfirmar={() => aExcluir && void excluir(aExcluir)}
+        aoFechar={() => setAExcluir(null)}
+      >
+        <p className="break-words">
+          Excluir "{aExcluir && getFilenameFromPath(aExcluir.caminho_arquivo)}"? O arquivo é apagado
+          do servidor. Não dá para desfazer.
+        </p>
+      </ConfirmDialog>
+    </section>
+  );
+}

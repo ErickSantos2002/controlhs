@@ -6,8 +6,8 @@ import * as dados from './dados';
  *
  * Existe porque o `npm run dev` fala com a API de PRODUÇÃO. Aqui nada sai do
  * computador: o que não está previsto responde 404 e escrita responde 501. A
- * exceção são a conferência de inventário e os bens, que gravam em memória até
- * reiniciar.
+ * exceção são a conferência de inventário, os bens e os anexos, que gravam em
+ * memória até reiniciar.
  */
 
 export interface Resposta {
@@ -105,13 +105,45 @@ function gravarBem(metodo: string, id: string | undefined, corpo: unknown): Resp
   if (metodo === 'PUT') return ok(Object.assign(bem, dadosDoBem, { id: bem.id, atualizado_em: agora }));
   if (metodo !== 'DELETE') return null;
 
-  const doBem = (i: { patrimonio_id: number }) => i.patrimonio_id === Number(id);
+  const doBem = (i: { patrimonio_id: number | null }) => i.patrimonio_id === Number(id);
   // A API de verdade esbarra na chave estrangeira e responde 500.
   if (dados.transferencias.some(doBem)) return erro(500, 'Internal Server Error');
   apagar(dados.baixas, doBem);
   apagar(dados.anexos, doBem);
   apagar(dados.itensDeInventario, doBem);
   apagar(dados.patrimonios, (b) => b === bem);
+  return { status: 204, corpo: null };
+}
+
+/** Enviar e excluir anexo. A descrição "falha" simula erro. */
+function gravarAnexo(
+  metodo: string,
+  id: string | undefined,
+  corpo: unknown,
+  usuarioId: number,
+): Resposta | null {
+  if (metodo === 'POST' && !id) {
+    const { file, tipo, descricao, patrimonio_id, baixa_id } = (corpo ?? {}) as {
+      file?: File;
+    } & Record<string, string | undefined>;
+    if (descricao === 'falha') return erro(500, 'Erro simulado');
+    if (!file || !tipo) return erro(422, 'Falta o arquivo ou o tipo');
+    const novo = {
+      id: Math.max(0, ...dados.anexos.map((a) => a.id)) + 1,
+      patrimonio_id: Number(patrimonio_id) || null,
+      baixa_id: Number(baixa_id) || null,
+      tipo,
+      caminho_arquivo: `uploads/anexos/${file.name}`,
+      descricao: descricao ?? null,
+      enviado_por: usuarioId,
+      criado_em: new Date().toISOString(),
+    };
+    dados.anexos.push(novo);
+    return ok(novo);
+  }
+  if (metodo !== 'DELETE') return null;
+  if (!dados.anexos.some((a) => a.id === Number(id))) return erro(404, 'Anexo não encontrado');
+  apagar(dados.anexos, (a) => a.id === Number(id));
   return { status: 204, corpo: null };
 }
 
@@ -143,7 +175,9 @@ export function responder(
         ? gravarConferencia(metodo, partes, corpo, usuario.id)
         : recurso === 'patrimonios'
           ? gravarBem(metodo, id, corpo)
-          : null;
+          : recurso === 'anexos'
+            ? gravarAnexo(metodo, id, corpo, usuario.id)
+            : null;
     return gravou ?? erro(501, 'Simulado: ainda não grava');
   }
 
@@ -162,13 +196,24 @@ export function responder(
     return ok(dados.itensDeInventario.filter((i) => i.inventario_id === Number(id)));
   if (recurso === 'inventarios' && sub === 'estatisticas') return ok(estatisticas(Number(id)));
 
+  if (recurso === 'anexos' && sub === 'download')
+    return dados.anexos.some((a) => a.id === Number(id))
+      ? ok('Arquivo de exemplo do simulado')
+      : erro(404, 'Anexo não encontrado');
+
   const lista = LISTAS[recurso ?? ''];
   if (!lista || sub) return erro(404, 'Rota não simulada');
 
   if (!id) {
-    const doBem = url.searchParams.get('patrimonio_id');
-    if (recurso === 'anexos' && doBem)
-      return ok(dados.anexos.filter((a) => a.patrimonio_id === Number(doBem)));
+    if (recurso === 'anexos')
+      return ok(
+        dados.anexos.filter((a) =>
+          (['patrimonio_id', 'baixa_id'] as const).every((campo) => {
+            const pedido = url.searchParams.get(campo);
+            return !pedido || a[campo] === Number(pedido);
+          }),
+        ),
+      );
     return ok(lista);
   }
 
@@ -190,12 +235,18 @@ export function pluginSimulado(): Plugin {
       server.middlewares.use('/simulado', (req, res) => {
         const partes: Buffer[] = [];
         req.on('data', (p: Buffer) => partes.push(p));
-        req.on('end', () => {
+        req.on('end', async () => {
+          const bruto = Buffer.concat(partes);
+          const tipo = req.headers['content-type'] ?? '';
           let corpo: unknown = null;
           try {
-            corpo = JSON.parse(Buffer.concat(partes).toString() || 'null');
+            corpo = tipo.startsWith('multipart/')
+              ? Object.fromEntries(
+                  await new Response(bruto, { headers: { 'Content-Type': tipo } }).formData(),
+                )
+              : JSON.parse(bruto.toString() || 'null');
           } catch {
-            // Upload de arquivo não é JSON; a rota responde sem ler o corpo.
+            // Corpo ilegível: a rota responde como se viesse vazio.
           }
           const token = req.headers.authorization?.replace(/^Bearer /, '') ?? null;
           const r = responder(req.method ?? 'GET', req.url ?? '/', corpo, token);

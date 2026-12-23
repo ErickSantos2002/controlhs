@@ -138,7 +138,17 @@ export const itensDeInventario = inventarios.flatMap((inv) =>
     })),
 );
 
-export const anexos = [1, 2, 3].map((id) => ({
+interface AnexoSimulado {
+  id: number;
+  patrimonio_id: number | null;
+  baixa_id: number | null;
+  tipo: string;
+  caminho_arquivo: string;
+  descricao: string | null;
+  enviado_por: number;
+}
+
+export const anexos: AnexoSimulado[] = [1, 2, 3].map((id) => ({
   id,
   patrimonio_id: id,
   baixa_id: null,

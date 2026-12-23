@@ -1,8 +1,7 @@
 import React from 'react';
 import { X, Check, XCircle, User, FileText } from 'lucide-react';
 import { useBaixas } from '../context/BaixasContext';
-import { AnexosProvider } from '../context/AnexosContext';
-import AnexosSection from './AnexosSection';
+import { AnexosSection } from './AnexosSection';
 import type { Baixa } from '../types/baixas.types';
 import {
   STATUS_LABELS,
@@ -155,11 +154,7 @@ const BaixaDetalhes: React.FC<BaixaDetalhesProps> = ({
             </div>
 
             {/* Seção de Anexos */}
-            <div>
-              <AnexosProvider>
-                <AnexosSection baixaId={baixa.id} />
-              </AnexosProvider>
-            </div>
+            <AnexosSection baixaId={baixa.id} />
           </div>
 
           {/* Footer com botões de ação */}

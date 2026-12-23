@@ -16,7 +16,7 @@ import {
   Info,
 } from 'lucide-react';
 import { usePatrimonios } from '../context/PatrimoniosContext';
-import AnexosSection from './AnexosSection';
+import { AnexosSection } from './AnexosSection';
 import type {
   Patrimonio,
   STATUS_LABELS,

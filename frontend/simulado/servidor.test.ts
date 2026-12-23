@@ -73,6 +73,24 @@ describe('API simulada', () => {
     expect(itensDe(1).find((i) => i.id === alvo.id)!.situacao).toBe('conferido');
   });
 
+  it('grava e apaga anexos em memória, e entrega um arquivo', () => {
+    const lista = (busca: string) =>
+      (responder('GET', `/anexos/${busca}`, null, 'simulado-admin').corpo as { id: number }[]).map((a) => a.id);
+    const file = new File(['x'], 'foto.png');
+    const novo = gravar('/anexos/', { file, tipo: 'foto', baixa_id: '2' }, 'POST');
+    expect(novo).toMatchObject({
+      status: 200,
+      corpo: { tipo: 'foto', baixa_id: 2, patrimonio_id: null, enviado_por: 1 },
+    });
+    const { id } = novo.corpo as { id: number };
+    expect(lista('?baixa_id=2')).toEqual([id]);
+    expect(lista('?patrimonio_id=2')).toEqual([2]);
+    expect(responder('GET', `/anexos/${id}/download`, null, 'simulado-admin').status).toBe(200);
+    expect(gravar('/anexos/', { file, tipo: 'foto', descricao: 'falha' }, 'POST').status).toBe(500);
+    expect(gravar(`/anexos/${id}`, null, 'DELETE').status).toBe(204);
+    expect(lista('?baixa_id=2')).toEqual([]);
+  });
+
   it('sessão fechada recusa a conferência', () => {
     const item = itensDe(2)[0];
     expect(gravar(`/inventarios/2/itens/${item.id}`, { situacao: 'conferido' }).status).toBe(400);

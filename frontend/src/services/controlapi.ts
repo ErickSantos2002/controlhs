@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { TransferenciaAprovar, TransferenciaRejeitar } from '../types/transferencias.types';
 import type { Patrimonio, PatrimonioCreate, PatrimonioUpdate } from '../types/patrimonios.types';
+import type { Anexo } from '../types/anexos.types';
 import type { LogCreate, FiltrosLog } from '../types/logs.types';
 
 const baseURL =
@@ -518,21 +519,10 @@ export async function getEstatisticasInventario(inventarioId: number) {
 // 📎 ANEXOS
 // ========================================
 
-/**
- * Lista todos os anexos ou anexos de um patrimônio específico
- * 
- * @param patrimonioId - (Opcional) ID do patrimônio para filtrar anexos
- * @returns Lista de anexos
- * 
- * @example
- * // Listar todos os anexos
- * await listAnexos();
- * 
- * // Listar anexos de um patrimônio específico
- * await listAnexos(1);
- */
-export async function listAnexos(patrimonioId?: number) {
-  const params = patrimonioId ? { patrimonio_id: Number(patrimonioId) } : {};
+/** Anexos de um bem ou de uma baixa. */
+export async function listAnexos(
+  params: { patrimonio_id?: number; baixa_id?: number },
+): Promise<Anexo[]> {
   const { data } = await api.get('/anexos/', { params });
   return data;
 }
@@ -567,19 +557,6 @@ export async function uploadAnexo(formData: FormData) {
  */
 export async function getAnexo(id: number) {
   const { data } = await api.get(`/anexos/${id}`);
-  return data;
-}
-
-/**
- * Atualiza metadados de um anexo
- * ⚠️ NOTA: Não permite alterar o arquivo, apenas tipo e descrição
- * 
- * @param id - ID do anexo
- * @param payload - Dados a atualizar (tipo, descricao)
- * @returns Anexo atualizado
- */
-export async function updateAnexo(id: number, payload: any) {
-  const { data } = await api.put(`/anexos/${id}`, payload);
   return data;
 }
 

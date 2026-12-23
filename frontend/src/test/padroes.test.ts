@@ -13,6 +13,9 @@ import { join } from 'node:path';
 const MIGRADOS: string[] = [
   'App.tsx',
   'router.tsx',
+  'components/AnexosList.tsx',
+  'components/AnexosSection.tsx',
+  'components/AnexoUpload.tsx',
   'components/Carregando.tsx',
   'components/CentralButton.tsx',
   'components/ErrorBoundary.tsx',
