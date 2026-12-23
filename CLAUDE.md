@@ -17,8 +17,9 @@ interface e commit em **português do Brasil**.
   (`/login`, `/me`, `/patrimonios/`...), montadas em `backend/app/main.py`.
 - `frontend/src/`: toda chamada à API passa por `services/controlapi.ts` (põe o token e manda
   para o login em caso de 401). Estado em `context/`, aninhados em `main.tsx`:
-  Theme → Auth → Patrimonios → Transferencias → Baixas → Cadastros → Inventario → Logs. Bens, categorias, setores e usuários vêm de `usePatrimonios()`, que as telas
-  compartilham; carga nova usa `hooks/useCarga.ts` (falha com dado na tela só avisa).
+  Theme → Auth → Patrimonios → Transferencias → Baixas → Inventario. Bens, categorias, setores e usuários vêm de
+  `usePatrimonios()`, que as telas compartilham; cadastro se grava por `hooks/useCadastros.ts`,
+  que já muda a lista de todas; carga nova usa `hooks/useCarga.ts` (falha com dado na tela só avisa).
 - Lista nova: `components/BarraDeFiltros.tsx`, `components/PecasDaLista.tsx` e
   `hooks/useListaNoEndereco.ts` (filtro, ordem e página no endereço); regras em `lib/`
   (modelo: `pages/Transferencias.tsx` e `lib/transferencias.ts`). Aprovar e rejeitar:
@@ -39,7 +40,7 @@ Comandos rodam **de dentro** da pasta da parte.
   **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**: dev local
   mexe em dado real. Para ver tela, use `npm run dev:simulado` (localhost:5174): API de
   mentira (`frontend/simulado/`). Gravam em memória, até reiniciar: inventários e a
-  conferência deles, bens, anexos, transferências e baixas (o texto `falha` no título, na
+  conferência deles, bens, anexos, transferências, baixas e cadastros (o texto `falha` no título, na
   observação, no nome, na descrição ou no motivo simula erro); o resto da escrita responde 501. Usuários
   `admin`, `gerente`, `gestor`,
   `usuario`, com qualquer senha (`errada` simula o erro).
@@ -105,6 +106,10 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 
 ## Regras do domínio
 
+- Setor ou categoria em uso não se exclui (a API responde 400): apagar limparia o campo dos
+  bens. Não existe excluir usuário; para impedir a entrada, trocar a senha **e** tirar o e-mail.
+- Log de auditoria: só a API grava (`registrar_log`), só Administrador lê. Ação ou entidade
+  nova com nome de código ganha tradução em `frontend/src/lib/logs.ts`.
 - Transferência: criar → `/{id}/aprovar` (com `efetivar_automaticamente` opcional) ou
   `/{id}/rejeitar` → `/{id}/efetivar`.
 - Anexos em `uploads/anexos/`, limite de 10 MB (middleware `LimitUploadSize`).
@@ -112,10 +117,10 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 
 ## Redesign em andamento
 
-Tela por tela (`docs/superpowers/specs/2026-12-23-redesign-design-system-design.md`). Tela não
-migrada fica dentro de `TelaAntiga`, no `router.tsx`. Ao migrar, ela sai de lá e entra em
-`MIGRADOS` (`src/test/padroes.test.ts`), que proíbe cor fixa, `dark:`, texto abaixo de 12px e
-`window.confirm`/`prompt`/`alert`.
+Todas as telas já estão no visual novo
+(`docs/superpowers/specs/2026-12-23-redesign-design-system-design.md`); falta a limpeza
+(etapa 8). Tela ou componente novo entra em `MIGRADOS` (`src/test/padroes.test.ts`), que
+proíbe cor fixa, `dark:`, texto abaixo de 12px e `window.confirm`/`prompt`/`alert`.
 
 ## Regras transversais
 
