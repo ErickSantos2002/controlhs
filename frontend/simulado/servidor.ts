@@ -6,7 +6,7 @@ import * as dados from './dados';
  *
  * Existe porque o `npm run dev` fala com a API de PRODUÇÃO. Aqui nada sai do
  * computador: o que não está previsto responde 404 e escrita responde 501. A
- * exceção são a conferência de inventário, os bens, os anexos, as transferências
+ * exceção são os inventários, a conferência deles, os bens, os anexos, as transferências
  * e as baixas, que gravam em memória até reiniciar.
  */
 
@@ -75,6 +75,89 @@ function gravarConferencia(
   if (situacao !== undefined) item.situacao = situacao;
   if (observacoes !== undefined) item.observacoes = observacoes;
   return ok(Object.assign(item, { conferido_por: usuarioId, data_conferencia: agora }));
+}
+
+/** Criar, alterar e excluir sessão. O título que começa com "falha" simula erro. */
+function gravarInventario(
+  metodo: string,
+  [, id, sub]: string[],
+  corpo: unknown,
+  { id: quem, role }: Usuario,
+): Resposta | null {
+  if (sub || !['POST', 'PUT', 'DELETE'].includes(metodo) || (metodo === 'POST') !== !id) return null;
+  if (role.name !== 'Administrador' && (metodo === 'DELETE' || role.name !== 'Gerente'))
+    return erro(403, 'Sem permissão.');
+
+  type Sessao = (typeof dados.inventarios)[number];
+  const c = (corpo ?? {}) as Partial<Sessao>;
+  const agora = new Date().toISOString();
+  if (c.titulo?.startsWith('falha')) return erro(500, 'Erro simulado');
+  if (metodo === 'POST' || c.titulo !== undefined) {
+    const tamanho = c.titulo?.length ?? 0;
+    if (tamanho < 3 || tamanho > 200)
+      return { status: 422, corpo: { detail: [{ loc: ['body', 'titulo'], msg: 'tamanho' }] } };
+  }
+
+  if (metodo === 'POST') {
+    const tipo = c.tipo ?? 'geral';
+    if (tipo === 'por_setor' && !c.filtro_setor_id) return erro(400, 'Setor é obrigatório');
+    if (tipo === 'por_categoria' && !c.filtro_categoria_id)
+      return erro(400, 'Categoria é obrigatória');
+    const nova: Sessao = {
+      id: Math.max(0, ...dados.inventarios.map((i) => i.id)) + 1,
+      titulo: c.titulo!,
+      descricao: c.descricao ?? null,
+      tipo,
+      filtro_setor_id: c.filtro_setor_id ?? null,
+      filtro_categoria_id: c.filtro_categoria_id ?? null,
+      status: 'em_andamento',
+      responsavel_id: c.responsavel_id ?? quem,
+      data_inicio: agora,
+      data_fim: null,
+      criado_em: agora,
+      atualizado_em: agora,
+    };
+    dados.inventarios.push(nova);
+    dados.patrimonios
+      .filter(
+        (b) =>
+          tipo === 'geral' ||
+          (tipo === 'por_setor'
+            ? b.setor_id === nova.filtro_setor_id
+            : b.categoria_id === nova.filtro_categoria_id),
+      )
+      .forEach((b, i) =>
+        dados.itensDeInventario.push({
+          id: nova.id * 1000 + i,
+          inventario_id: nova.id,
+          patrimonio_id: Number(b.id),
+          situacao: 'pendente',
+          observacoes: null,
+          conferido_por: null,
+          data_conferencia: null,
+          criado_em: agora,
+          atualizado_em: agora,
+          patrimonio: {
+            id: Number(b.id),
+            nome: b.nome,
+            numero_serie: b.numero_serie,
+            descricao: b.descricao,
+          },
+        }),
+      );
+    return ok(nova);
+  }
+
+  const sessao = dados.inventarios.find((i) => i.id === Number(id));
+  if (!sessao) return erro(404, 'Inventário não encontrado');
+  if (metodo === 'PUT') {
+    if (sessao.status !== 'em_andamento')
+      return erro(400, `Não é possível atualizar inventário com status '${sessao.status}'`);
+    return ok(Object.assign(sessao, c, { atualizado_em: agora }));
+  }
+  apagar(dados.itensDeInventario, (i) => i.inventario_id === sessao.id);
+  apagar(dados.inventarios, (i) => i === sessao);
+  return { status: 204, corpo: null };
 }
 
 /** Apaga da lista, no lugar: as listas são compartilhadas. */
@@ -346,7 +429,8 @@ export function responder(
   if (metodo !== 'GET') {
     const gravou =
       recurso === 'inventarios'
-        ? gravarConferencia(metodo, partes, corpo, usuario.id)
+        ? (gravarConferencia(metodo, partes, corpo, usuario.id) ??
+          gravarInventario(metodo, partes, corpo, usuario))
         : recurso === 'patrimonios'
           ? gravarBem(metodo, id, corpo)
           : recurso === 'anexos'

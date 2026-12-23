@@ -107,6 +107,37 @@ describe('API simulada', () => {
     expect(gravar('/inventarios/1/cancelar', {}, 'POST').status).toBe(400);
   });
 
+  it('cria, edita e exclui sessões, com as recusas da API', () => {
+    const como = (quem: string, caminho: string, corpo: unknown, metodo: string) =>
+      responder(metodo, caminho, corpo, `simulado-${quem}`);
+    const criar = (corpo: object, quem = 'gerente') => como(quem, '/inventarios/', corpo, 'POST');
+    const nova = criar({ titulo: 'Sala nova', tipo: 'por_setor', filtro_setor_id: 2 });
+    expect(nova).toMatchObject({
+      status: 200,
+      corpo: { status: 'em_andamento', data_fim: null, responsavel_id: 2 },
+    });
+    const { id } = nova.corpo as { id: number };
+    const doSetor = (
+      responder('GET', '/patrimonios/', null, 'simulado-admin').corpo as { setor_id: number }[]
+    ).filter((b) => b.setor_id === 2);
+    expect(itensDe(id)).toHaveLength(doSetor.length);
+    expect(itensDe(id).every((i) => i.situacao === 'pendente')).toBe(true);
+
+    expect(criar({ titulo: 'ab' }).status).toBe(422);
+    expect(criar({ titulo: 'falha geral' }).status).toBe(500);
+    expect(criar({ titulo: 'Sem setor', tipo: 'por_setor' }).status).toBe(400);
+    expect(criar({ titulo: 'Sem poder' }, 'gestor').status).toBe(403);
+
+    const caminho = `/inventarios/${id}`;
+    expect(como('gerente', caminho, { titulo: 'Outra' }, 'PUT').corpo).toMatchObject({ titulo: 'Outra' });
+    expect(como('gerente', caminho, null, 'DELETE').status).toBe(403);
+    gravar(`${caminho}/cancelar`, {}, 'POST');
+    expect(gravar(caminho, { titulo: 'Tarde' }).status).toBe(400);
+    expect(gravar(caminho, null, 'DELETE').status).toBe(204);
+    expect(itensDe(id)).toEqual([]);
+    expect(gravar(caminho, null, 'DELETE').status).toBe(404);
+  });
+
   it('rota desconhecida responde 404, nunca repassa', () => {
     expect(responder('GET', '/nao-existe', null, 'simulado-admin').status).toBe(404);
   });

@@ -10,7 +10,7 @@ import {
 import { ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Helmet } from 'react-helmet';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Carregando } from '../components/Carregando';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ItemDaConferencia } from '../components/inventarios/ItemDaConferencia';
@@ -52,6 +52,9 @@ export default function InventarioConferencia() {
 
 function Conferencia({ id }: { id: number }) {
   const navigate = useNavigate();
+  // A lista de onde se veio, com os filtros; aberta pelo link, a lista inteira.
+  const { state } = useLocation();
+  const lista = (state as { lista?: string } | null)?.lista ?? '/inventarios';
   const { user } = useAuth();
   const conferencia = useConferencia(id);
   const { inventario, numeros, gravando, falhas, marcar, salvarObservacao, esquecerObservacao } =
@@ -164,7 +167,7 @@ function Conferencia({ id }: { id: number }) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
         <Alert variant="danger">{conferencia.erro}</Alert>
-        <Button to="/inventarios" variant="secondary">
+        <Button to={lista} variant="secondary">
           Voltar para Inventários
         </Button>
       </div>
@@ -199,7 +202,7 @@ function Conferencia({ id }: { id: number }) {
     setOcupado(false);
     if (!deuCerto) return;
     toast.success(finalizando ? 'Inventário finalizado.' : 'Inventário cancelado.');
-    navigate('/inventarios');
+    navigate(lista);
   };
 
   return (
@@ -210,7 +213,7 @@ function Conferencia({ id }: { id: number }) {
       </Helmet>
 
       <Button
-        to="/inventarios"
+        to={lista}
         variant="ghost"
         className="-ml-4 min-h-11"
         icon={<ArrowLeft size={16} aria-hidden="true" />}

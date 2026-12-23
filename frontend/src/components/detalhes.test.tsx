@@ -15,6 +15,7 @@ vi.mock('../services/controlapi', () => ({
 vi.mock('../context/PatrimoniosContext', () => {
   const cadastros = {
     patrimonios: [{ id: 1, nome: 'Mesa', numero_serie: 'SN-1', valor_atual: 250 }],
+    categorias: [],
     setores: [
       { id: 1, nome: 'Oficina' },
       { id: 2, nome: 'Escritório' },

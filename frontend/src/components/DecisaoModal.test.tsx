@@ -13,6 +13,7 @@ vi.mock('../context/BaixasContext', () => ({ useBaixas: () => b }));
 vi.mock('../context/PatrimoniosContext', () => {
   const cadastros = {
     patrimonios: [{ id: 1, nome: 'Mesa' }],
+    categorias: [],
     setores: [
       { id: 1, nome: 'Oficina' },
       { id: 2, nome: 'Escritório' },

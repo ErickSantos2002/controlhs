@@ -49,7 +49,7 @@ export default function AppRoutes() {
           <Route path="/patrimonios/:id" element={<PatrimonioPagina />} />
           <Route path="/transferencias" element={<Transferencias />} />
           <Route path="/baixas" element={<Baixas />} />
-          <Route path="/inventarios" element={antiga('inventarios', <Inventarios />)} />
+          <Route path="/inventarios" element={<Inventarios />} />
           <Route path="/inventarios/:id/conferencia" element={<InventarioConferencia />} />
           <Route path="/cadastros" element={antiga('cadastros', <CadastrosBasicos />)} />
           <Route

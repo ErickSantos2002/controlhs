@@ -73,7 +73,6 @@ describe('rotas', () => {
   });
 
   it.each([
-    '/inventarios',
     '/cadastros',
     '/logs',
   ])('%s está na moldura das telas antigas', async (endereco) => {
@@ -84,6 +83,7 @@ describe('rotas', () => {
 
   it.each([
     '/dashboard',
+    '/inventarios',
     '/inventarios/1/conferencia',
     '/patrimonios',
     '/patrimonios/1',

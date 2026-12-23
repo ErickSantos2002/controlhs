@@ -99,14 +99,14 @@ export const baixas = Array.from({ length: 6 }, (_, i) => {
   };
 });
 
-export const inventarios = (['em_andamento', 'concluido', 'cancelado'] as const).map(
+export const inventarios = ['em_andamento', 'concluido', 'cancelado'].map(
   (status, i) => ({
     id: i + 1,
     titulo: `Inventário ${setores[i].nome}`,
-    descricao: null,
+    descricao: null as string | null,
     tipo: 'por_setor',
-    filtro_setor_id: i + 1,
-    filtro_categoria_id: null,
+    filtro_setor_id: (i + 1) as number | null,
+    filtro_categoria_id: null as number | null,
     status,
     responsavel_id: 2,
     data_inicio: dia(100 + i),

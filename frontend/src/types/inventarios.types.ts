@@ -135,7 +135,7 @@ export interface ItemInventarioUpdate {
 }
 
 // ========================================
-// ESTATÍSTICAS E KPIs
+// ESTATÍSTICAS
 // ========================================
 
 /**
@@ -148,38 +148,4 @@ export interface InventarioStats {
   divergencias: number;
   conferidos: number;
   pendentes: number;
-}
-
-/**
- * KPIs calculados para o dashboard
- */
-export interface InventariosKPIs {
-  total: number;
-  em_andamento: number;
-  concluidos: number;
-  cancelados: number;
-}
-
-// ========================================
-// FILTROS
-// ========================================
-
-/**
- * Filtros disponíveis para listagem de inventários
- */
-export interface FiltrosInventario {
-  busca: string;
-  status: string;
-  tipo: string;
-  responsavel_id: string;
-  data_inicio: string;
-  data_fim: string;
-}
-
-/**
- * Filtros para itens de um inventário
- */
-export interface FiltrosItensInventario {
-  busca: string;
-  situacao: string;
 }

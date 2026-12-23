@@ -505,16 +505,6 @@ export async function cancelarInventario(inventarioId: number) {
   return data;
 }
 
-/**
- * Obtém estatísticas sobre o progresso do inventário
- * @param inventarioId - ID do inventário
- * @returns Estatísticas (total, conferidos, pendentes, etc)
- */
-export async function getEstatisticasInventario(inventarioId: number) {
-  const { data } = await api.get(`/inventarios/${inventarioId}/estatisticas`);
-  return data;
-}
-
 // ========================================
 // 📎 ANEXOS
 // ========================================

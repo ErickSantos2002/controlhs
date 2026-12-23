@@ -1,434 +1,185 @@
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNomes } from '../hooks/useNomes';
+import { contarItens, mostrarIdDoBem } from '../lib/conferencia';
+import { dataEHora } from '../lib/datas';
+import { mensagemDeErro } from '../lib/erros';
+import { escopoDe } from '../lib/inventarios';
+import { getInventario } from '../services/controlapi';
+import type { Inventario, InventarioComItens } from '../types/inventarios.types';
+import { Carregando } from './Carregando';
+import { Ficha } from './Ficha';
+import { Numeros } from './PecasDaLista';
+import { SeloDeStatus } from './SeloDeStatus';
 import {
-  X,
-  Package,
-  User,
-  Calendar,
-  FileText,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  PlayCircle,
-  Loader2,
-  AlertCircle as AlertCircleIcon,
-  ClipboardCheck,
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useInventario } from '../context/InventarioContext';
-import {
-  getInventario,
-  getEstatisticasInventario,
-} from '../services/controlapi';
-import type {
-  Inventario,
-  InventarioComItens,
-  InventarioStats,
-} from '../types/inventarios.types';
-import { useAuth } from '../hooks/useAuth';
+  Alert,
+  Button,
+  Modal,
+  ModalFooter,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from './ui';
 
 interface InventarioDetalhesProps {
-  isOpen: boolean;
-  onClose: () => void;
-  inventario: Inventario;
+  /** Nulo deixa a janela fechada. */
+  inventario: Inventario | null;
+  aoFechar: () => void;
+  /** Sem a função, o botão de conferir não aparece. */
+  aoConferir?: () => void;
+  aoBaixar?: (inventario: InventarioComItens) => Promise<void>;
 }
 
-const InventarioDetalhes: React.FC<InventarioDetalhesProps> = ({
-  isOpen,
-  onClose,
-  inventario,
-}) => {
-  const { usuarios, setores, categorias } = useInventario();
-  const { user } = useAuth();
-  const navigate = useNavigate();
+const COLUNAS = ['ID', 'Patrimônio', 'Nº de série', 'Situação', 'Observações'];
 
-  const [inventarioCompleto, setInventarioCompleto] =
-    useState<InventarioComItens | null>(null);
-  const [stats, setStats] = useState<InventarioStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export default function InventarioDetalhes(props: InventarioDetalhesProps) {
+  return props.inventario && <Janela {...props} daLista={props.inventario} />;
+}
 
-  // Permissões
-  const userRole = user?.role?.toLowerCase() || '';
-  const canEdit = ['administrador', 'gerente'].includes(userRole);
+function Janela({
+  daLista,
+  aoFechar,
+  aoConferir,
+  aoBaixar,
+}: InventarioDetalhesProps & { daLista: Inventario }) {
+  const nomes = useNomes();
+  const { id } = daLista;
+  const [completo, setCompleto] = useState<InventarioComItens | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [baixando, setBaixando] = useState(false);
 
-  // Fetch dados completos
-  useEffect(() => {
-    if (!isOpen || !inventario) return;
-
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const [invData, statsData] = await Promise.all([
-          getInventario(inventario.id),
-          getEstatisticasInventario(inventario.id),
-        ]);
-
-        setInventarioCompleto(invData);
-        setStats(statsData);
-      } catch (err: any) {
-        console.error('Erro ao carregar detalhes:', err);
-        setError(
-          err.response?.data?.detail ||
-            'Erro ao carregar detalhes do inventário',
-        );
-      } finally {
-        setLoading(false);
-      }
+  const carregar = useCallback(() => {
+    let valendo = true;
+    setErro(null);
+    getInventario(id)
+      .then((dados: InventarioComItens) => valendo && setCompleto(dados))
+      .catch(
+        (err: unknown) =>
+          valendo && setErro(mensagemDeErro(err, 'Não foi possível carregar o inventário.')),
+      );
+    return () => {
+      valendo = false;
     };
+  }, [id]);
+  useEffect(() => carregar(), [carregar]);
 
-    fetchData();
-  }, [isOpen, inventario]);
-
-  if (!isOpen) return null;
-
-  // Helpers
-  const getResponsavelNome = (id?: number | null) =>
-    usuarios.find((u) => u.id === id)?.username || '-';
-
-  const getSetorNome = (id?: number | null) =>
-    setores.find((s) => s.id === id)?.nome || '-';
-
-  const getCategoriaNome = (id?: number | null) =>
-    categorias.find((c) => c.id === id)?.nome || '-';
-
-  const getTipoLabel = (tipo: string) => {
-    const labels: { [key: string]: string } = {
-      geral: 'Geral',
-      por_setor: 'Por Setor',
-      por_categoria: 'Por Categoria',
-    };
-    return labels[tipo] || tipo;
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: { [key: string]: string } = {
-      em_andamento: 'Em Andamento',
-      concluido: 'Concluído',
-      cancelado: 'Cancelado',
-    };
-    return labels[status] || status;
-  };
-
-  const getStatusIcon = (status: string) => {
-    const icons: { [key: string]: { icon: any; color: string } } = {
-      em_andamento: { icon: PlayCircle, color: 'text-blue-600' },
-      concluido: { icon: CheckCircle, color: 'text-green-600' },
-      cancelado: { icon: XCircle, color: 'text-red-600' },
-    };
-    return icons[status] || icons.em_andamento;
-  };
-
-  const getSituacaoLabel = (situacao: string) => {
-    const labels: { [key: string]: string } = {
-      encontrado: 'Encontrado',
-      nao_encontrado: 'Não Encontrado',
-      divergencia: 'Divergência',
-      conferido: 'Conferido',
-    };
-    return labels[situacao] || situacao;
-  };
-
-  const getSituacaoColor = (situacao: string) => {
-    const colors: { [key: string]: string } = {
-      encontrado: 'text-green-600',
-      nao_encontrado: 'text-red-600',
-      divergencia: 'text-orange-600',
-      conferido: 'text-blue-600',
-    };
-    return colors[situacao] || 'text-gray-600';
-  };
-
-  const formatDate = (date?: string | null) => {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const StatusInfo = getStatusIcon(inventario.status);
-  const StatusIconComponent = StatusInfo.icon;
+  // O que acabou de vir da API vale mais que a linha da lista.
+  const inv = completo ?? daLista;
+  const itens = useMemo(
+    () => [...(completo?.itens ?? [])].sort((a, b) => a.patrimonio_id - b.patrimonio_id),
+    [completo],
+  );
+  const numeros = contarItens(itens);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
+    <Modal open size="xl" title={`Inventário #${id}`} onClose={aoFechar}>
+      <div className="space-y-5 text-sm text-conteudo">
+        <SeloDeStatus dominio="inventario" status={inv.status} />
+        <Ficha
+          linhas={[
+            ['Título', inv.titulo],
+            ['Descrição', inv.descricao],
+            ['Tipo', escopoDe(inv, nomes)],
+            ['Responsável', nomes.pessoa(inv.responsavel_id)],
+            ['Início', dataEHora(inv.data_inicio)],
+            ['Fim', inv.data_fim && dataEHora(inv.data_fim)],
+          ]}
+        />
 
-      {/* Modal */}
-      <div className="relative bg-white dark:bg-[#1e1e1e] rounded-lg shadow-xl max-w-6xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-[#2d2d2d]">
-          <div className="flex-1">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-              {inventario.titulo}
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              ID: #{inventario.id}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {canEdit && inventario.status === 'em_andamento' && (
-              <button
-                onClick={() => {
-                  onClose();
-                  navigate(`/inventarios/${inventario.id}/conferencia`);
-                }}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-              >
-                <ClipboardCheck className="w-4 h-4" />
-                Conferir Itens
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-          </div>
-        ) : error ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <AlertCircleIcon className="w-12 h-12 text-red-500 mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">{error}</p>
-          </div>
+        {erro ? (
+          <Alert variant="danger">
+            <p>{erro}</p>
+            <Button size="sm" variant="secondary" className="mt-3" onClick={() => carregar()}>
+              Tentar novamente
+            </Button>
+          </Alert>
+        ) : !completo ? (
+          <Carregando />
         ) : (
-          <div className="p-6 space-y-6">
-            {/* Status Badge */}
-            <div className="flex items-center justify-center">
+          <>
+            <Numeros
+              rotulo="Números do inventário"
+              itens={[
+                ['Total', String(numeros.total_itens)],
+                ['Encontrados', String(numeros.encontrados)],
+                ['Não encontrados', String(numeros.nao_encontrados)],
+                ['Divergências', String(numeros.divergencias)],
+                ['Conferidos', String(numeros.conferidos)],
+                ['Pendentes', String(numeros.pendentes)],
+              ]}
+            />
+            {itens.length === 0 ? (
+              <p className="text-conteudo-muted">Este inventário não tem itens.</p>
+            ) : (
+              // Rola sozinha: com centenas de itens, os botões ficariam longe.
+              // `tabIndex` deixa rolar pelo teclado.
               <div
-                className={`flex items-center gap-3 px-6 py-3 rounded-lg ${
-                  inventario.status === 'concluido'
-                    ? 'bg-green-100 dark:bg-green-900/30'
-                    : inventario.status === 'cancelado'
-                      ? 'bg-red-100 dark:bg-red-900/30'
-                      : 'bg-blue-100 dark:bg-blue-900/30'
-                }`}
+                role="region"
+                aria-label="Itens do inventário"
+                tabIndex={0}
+                className="max-h-96 overflow-y-auto rounded-xl border border-borda focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
               >
-                <StatusIconComponent
-                  className={`w-6 h-6 ${StatusInfo.color}`}
-                />
-                <span className={`text-lg font-semibold ${StatusInfo.color}`}>
-                  {getStatusLabel(inventario.status)}
-                </span>
-              </div>
-            </div>
-
-            {/* Descrição */}
-            {inventario.descricao && (
-              <div className="bg-gray-50 dark:bg-[#2a2a2a] rounded-lg p-4">
-                <p className="text-sm text-gray-900 dark:text-gray-100">
-                  {inventario.descricao}
-                </p>
-              </div>
-            )}
-
-            {/* Informações da Sessão */}
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
-                <FileText className="w-5 h-5" />
-                Informações da Sessão
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 dark:bg-[#2a2a2a] rounded-lg p-4">
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Tipo
-                  </p>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                    {getTipoLabel(inventario.tipo)}
-                  </p>
-                </div>
-                {inventario.filtro_setor_id && (
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Setor
-                    </p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                      {getSetorNome(inventario.filtro_setor_id)}
-                    </p>
-                  </div>
-                )}
-                {inventario.filtro_categoria_id && (
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Categoria
-                    </p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                      {getCategoriaNome(inventario.filtro_categoria_id)}
-                    </p>
-                  </div>
-                )}
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2">
-                    <User className="w-4 h-4" />
-                    Responsável
-                  </p>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                    {getResponsavelNome(inventario.responsavel_id)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
-                    Data de Início
-                  </p>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                    {formatDate(inventario.data_inicio)}
-                  </p>
-                </div>
-                {inventario.data_fim && (
-                  <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2">
-                      <Calendar className="w-4 h-4" />
-                      Data de Finalização
-                    </p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
-                      {formatDate(inventario.data_fim)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Estatísticas */}
-            {stats && (
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                  Estatísticas
-                </h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                  <div className="bg-gray-50 dark:bg-[#2a2a2a] rounded-lg p-4 text-center">
-                    <Package className="w-6 h-6 text-gray-600 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                      {stats.total_itens}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Total de Itens
-                    </p>
-                  </div>
-                  <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4 text-center">
-                    <CheckCircle className="w-6 h-6 text-green-600 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-green-600">
-                      {stats.encontrados}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Encontrados
-                    </p>
-                  </div>
-                  <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4 text-center">
-                    <XCircle className="w-6 h-6 text-red-600 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-red-600">
-                      {stats.nao_encontrados}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Não Encontrados
-                    </p>
-                  </div>
-                  <div className="bg-orange-50 dark:bg-orange-900/20 rounded-lg p-4 text-center">
-                    <AlertTriangle className="w-6 h-6 text-orange-600 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-orange-600">
-                      {stats.divergencias}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Divergências
-                    </p>
-                  </div>
-                  <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 text-center">
-                    <CheckCircle className="w-6 h-6 text-blue-600 mx-auto mb-2" />
-                    <p className="text-2xl font-bold text-blue-600">
-                      {stats.conferidos}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                      Conferidos
-                    </p>
-                  </div>
-                </div>
+                <Table>
+                  <TableHead>
+                    <tr>
+                      {COLUNAS.map((c) => (
+                        <TableHeaderCell key={c} className="!px-3 !tracking-normal">
+                          {c}
+                        </TableHeaderCell>
+                      ))}
+                    </tr>
+                  </TableHead>
+                  <TableBody>
+                    {itens.map((i) => (
+                      <TableRow key={i.id}>
+                        <TableCell muted className="!px-3 tabular-nums">
+                          {mostrarIdDoBem(i.patrimonio_id)}
+                        </TableCell>
+                        <TableCell className="min-w-36 break-words !px-3">
+                          {i.patrimonio?.nome || '—'}
+                        </TableCell>
+                        <TableCell className="!px-3">{i.patrimonio?.numero_serie || '—'}</TableCell>
+                        <TableCell className="!px-3">
+                          <SeloDeStatus dominio="itemInventario" status={i.situacao} />
+                        </TableCell>
+                        <TableCell className="min-w-36 max-w-64 whitespace-pre-line break-words !px-3">
+                          {i.observacoes || '—'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
-
-            {/* Itens */}
-            {inventarioCompleto && inventarioCompleto.itens.length > 0 && (
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-                  Itens ({inventarioCompleto.itens.length})
-                </h3>
-                <div className="bg-gray-50 dark:bg-[#2a2a2a] rounded-lg overflow-hidden">
-                  <div className="max-h-96 overflow-y-auto">
-                    <table className="w-full">
-                      <thead className="bg-gray-100 dark:bg-[#2d2d2d] sticky top-0">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            Patrimônio
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            Número de Série
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            Situação
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
-                            Observações
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-[#2d2d2d]">
-                        {inventarioCompleto.itens.map((item) => {
-                          return (
-                            <tr
-                              key={item.id}
-                              className="hover:bg-gray-100 dark:hover:bg-[#2d2d2d]"
-                            >
-                              <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100">
-                                {item.patrimonio?.nome || 'N/A'}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100">
-                                {item.patrimonio?.numero_serie || '-'}
-                              </td>
-                              <td className="px-4 py-3 text-sm">
-                                <span
-                                  className={`font-medium ${getSituacaoColor(item.situacao)}`}
-                                >
-                                  {getSituacaoLabel(item.situacao)}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
-                                {item.observacoes || '-'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          </>
         )}
 
-        {/* Footer */}
-        <div className="flex justify-end p-6 border-t border-gray-200 dark:border-[#2d2d2d]">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-          >
+        <ModalFooter className="flex-wrap">
+          <Button type="button" variant="secondary" onClick={aoFechar}>
             Fechar
-          </button>
-        </div>
+          </Button>
+          {aoConferir && inv.status === 'em_andamento' && (
+            <Button type="button" onClick={aoConferir}>
+              Conferir
+            </Button>
+          )}
+          {aoBaixar && completo?.status === 'concluido' && (
+            <Button
+              type="button"
+              loading={baixando}
+              onClick={async () => {
+                setBaixando(true);
+                await aoBaixar(completo);
+                setBaixando(false);
+              }}
+            >
+              Baixar PDF
+            </Button>
+          )}
+        </ModalFooter>
       </div>
-    </div>
+    </Modal>
   );
-};
-
-export default InventarioDetalhes;
+}

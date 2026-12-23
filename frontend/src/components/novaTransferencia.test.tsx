@@ -22,7 +22,7 @@ const usuarios = [
   { id: 3, username: 'caio' },
 ];
 vi.mock('../context/PatrimoniosContext', () => ({
-  usePatrimonios: () => ({ patrimonios, setores, usuarios }),
+  usePatrimonios: () => ({ patrimonios, setores, categorias: [], usuarios }),
 }));
 
 import TransferenciaModal from './TransferenciaModal';

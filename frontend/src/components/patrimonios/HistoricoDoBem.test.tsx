@@ -14,7 +14,7 @@ const setores = [
 let t: Record<string, unknown>;
 let b: Record<string, unknown>;
 vi.mock('../../context/PatrimoniosContext', () => ({
-  usePatrimonios: () => ({ usuarios, setores, patrimonios: [] }),
+  usePatrimonios: () => ({ usuarios, setores, categorias: [], patrimonios: [] }),
 }));
 vi.mock('../../context/TransferenciasContext', () => ({ useTransferencias: () => t }));
 vi.mock('../../context/BaixasContext', () => ({ useBaixas: () => b }));
