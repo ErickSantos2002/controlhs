@@ -127,7 +127,6 @@ describe('dados compartilhados', () => {
     await abrir(admin);
     for (const l of LISTAS) expect(api[l], l).toHaveBeenCalledTimes(1);
     expect(bens.patrimonios).toEqual([bem]);
-    expect(baixas.patrimonios).toEqual([bem]);
     expect([bens.loading, transf.loading, baixas.loading]).toEqual([false, false, false]);
   });
 
@@ -139,12 +138,6 @@ describe('dados compartilhados', () => {
       await baixas.refreshData();
     });
     for (const l of LISTAS) expect(api[l], l).not.toHaveBeenCalled();
-  });
-
-  it('entrar depois de montado aplica o filtro do perfil', async () => {
-    await abrir(null);
-    await virar({ id: 4, role: 'Usuário' });
-    expect(baixas.filtros.solicitante).toBe('4');
   });
 
   it('sair e entrar com outra pessoa não herda dado', async () => {

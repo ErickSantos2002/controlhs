@@ -41,6 +41,7 @@ const MIGRADOS: string[] = [
   'components/ui/Avisos.tsx',
   'components/layout/MolduraDeEntrada.tsx',
   'pages/AuthCallback.tsx',
+  'pages/Baixas.tsx',
   'pages/Bloqueio.tsx',
   'pages/InventarioConferencia.tsx',
   'pages/Login.tsx',
