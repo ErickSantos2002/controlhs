@@ -10,7 +10,6 @@ import React, {
 type ThemeContextType = {
   darkMode: boolean;
   toggleDarkMode: () => void;
-  setDarkModeOnLogin: () => void; // 👈 nova função
 };
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -37,22 +36,9 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   // 🔹 Alterna o modo escuro manualmente (botão)
   const toggleDarkMode = () => setDarkMode((prev) => !prev);
 
-  // 🔹 Ativa o modo escuro automaticamente no login
-  const setDarkModeOnLogin = () => setDarkMode(true);
-
   return (
-    <ThemeContext.Provider
-      value={{ darkMode, toggleDarkMode, setDarkModeOnLogin }}
-    >
-      <div
-        className={
-          darkMode
-            ? 'dark bg-darkGray text-lightGray min-h-screen' // 🎨 novo tema cinza
-            : 'bg-gray-100 text-black min-h-screen'
-        }
-      >
-        {children}
-      </div>
+    <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>
+      {children}
     </ThemeContext.Provider>
   );
 };

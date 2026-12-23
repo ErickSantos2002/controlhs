@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { useTheme } from '../context/ThemeContext';
 import { consumirNonceSso, TICKET_INVALIDO } from '../lib/sso';
 import logo from '../assets/logo.png';
 
@@ -20,7 +19,6 @@ import logo from '../assets/logo.png';
 const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
   const { entrarComTicket, error } = useAuth();
-  const { setDarkModeOnLogin } = useTheme();
   const [falhou, setFalhou] = useState(false);
   const iniciado = useRef(false);
 
@@ -41,13 +39,12 @@ const AuthCallback: React.FC = () => {
         return;
       }
       if (await entrarComTicket(ticket)) {
-        setDarkModeOnLogin();
         navigate('/dashboard', { replace: true });
       } else {
         setFalhou(true);
       }
     })();
-  }, [entrarComTicket, navigate, setDarkModeOnLogin]);
+  }, [entrarComTicket, navigate]);
 
   return (
     <div className="fixed inset-0 flex items-center justify-center dark bg-darkGray px-6">

@@ -4,13 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import logo from '../assets/logo.png';
-import { useTheme } from '../context/ThemeContext';
 import { ssoAtivo } from '../services/controlapi';
 import { irParaLoginMicrosoft, mensagemDeErroSso } from '../lib/sso';
 
 const Login: React.FC = () => {
   const { login, loading, error, user } = useAuth();
-  const { setDarkModeOnLogin } = useTheme(); // 👈 use a nova função
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -36,14 +34,11 @@ const Login: React.FC = () => {
 
   useEffect(() => {
     if (user) {
-      // ✅ Ativa via contexto (não manualmente)
-      setDarkModeOnLogin();
-
       if (location.pathname !== '/dashboard') {
         navigate('/dashboard', { replace: true });
       }
     }
-  }, [user, navigate, location.pathname, setDarkModeOnLogin]);
+  }, [user, navigate, location.pathname]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -93,6 +93,17 @@ describe('AuthCallback', () => {
     expect(window.location.search).not.toContain('ticket');
   });
 
+  it.each(['light', 'dark'])('entrar mantém o tema escolhido (%s)', async (tema) => {
+    localStorage.setItem('theme', tema);
+    sessionStorage.setItem('sso_nonce', 'x');
+
+    await abrirCallback('abc');
+
+    expect(caixa.textContent).toContain('painel');
+    expect(localStorage.getItem('theme')).toBe(tema);
+    expect(document.documentElement.classList.contains('dark')).toBe(tema === 'dark');
+  });
+
   it('sem nonce (link de outra pessoa), não troca e mostra o erro', async () => {
     await abrirCallback('abc');
 
