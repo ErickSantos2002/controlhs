@@ -196,8 +196,12 @@ function Janela({ aoFechar }: JanelaProps) {
               linhas={[
                 ['Patrimônio', bem.nome],
                 ['Número de série', bem.numero_serie],
-                ['Setor', deParaTexto(bem.setor_id, form.setor, nomes.setor)],
-                ['Responsável', deParaTexto(bem.responsavel_id, form.responsavel, nomes.pessoa)],
+                ['Setor', deParaTexto(bem.setor_id, form.setor ?? bem.setor_id, nomes.setor)],
+                ['Responsável', deParaTexto(
+                    bem.responsavel_id,
+                    form.responsavel ?? bem.responsavel_id,
+                    nomes.pessoa,
+                  )],
                 ['Motivo', form.motivo.trim()],
               ]}
             />

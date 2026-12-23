@@ -9,6 +9,7 @@ import {
   rejeitarTransferencia as apiRejeitarTransferencia,
   efetivarTransferencia as apiEfetivarTransferencia,
 } from '../services/controlapi';
+import { Recusa } from '../lib/erros';
 import { registrarNoLog } from '../lib/registro';
 import type {
   Transferencia,
@@ -148,12 +149,14 @@ export const TransferenciasProvider: React.FC<{
 
   const aprovarTransferencia = useCallback(
     async (id: number, observacoes?: string, efetivarAutomaticamente = false): Promise<void> => {
-      trocar(
-        await apiAprovarTransferencia(id, {
-          observacoes,
-          efetivar_automaticamente: efetivarAutomaticamente,
-        }),
-      );
+      const nova: Transferencia = await apiAprovarTransferencia(id, {
+        observacoes,
+        efetivar_automaticamente: efetivarAutomaticamente,
+      });
+      trocar(nova);
+      // A API aceita aprovar uma já rejeitada, que continua rejeitada.
+      if (calcularStatusTransferencia(nova) === 'rejeitada')
+        throw new Recusa('Esta transferência já foi rejeitada.');
       // Efetivar muda o setor e o responsável do bem.
       if (efetivarAutomaticamente) await recarregarBens();
     },

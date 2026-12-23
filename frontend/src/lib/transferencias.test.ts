@@ -51,9 +51,9 @@ describe('transferências', () => {
     expect(filtrosPadraoT(comum)).toMatchObject({ setor: 'todos', responsavel: '4' });
   });
 
-  it('diz de onde para onde, ou que não muda', () => {
+  it('diz de onde para onde; destino vazio pode ser cadastro excluído, então não afirma', () => {
     expect(deParaTexto(1, 2, nomes.setor)).toBe('Oficina → Escritório');
-    expect(deParaTexto(1, undefined, nomes.setor)).toBe('Oficina (não muda)');
+    expect(deParaTexto(1, null, nomes.setor)).toBe('Oficina (sem mudança registrada)');
     expect(deParaTexto(1, 1, nomes.setor)).toBe('Oficina (não muda)');
     expect(deParaTexto(null, 9, nomes.setor)).toBe('— → #9');
   });

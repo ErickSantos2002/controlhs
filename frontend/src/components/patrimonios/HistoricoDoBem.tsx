@@ -5,6 +5,7 @@ import { useTransferencias } from '../../context/TransferenciasContext';
 import { useNomes } from '../../hooks/useNomes';
 import { dataEHora } from '../../lib/datas';
 import { montarHistorico, type Movimento } from '../../lib/historicoDoBem';
+import { deParaTexto } from '../../lib/transferencias';
 import { calcularStatusBaixa, TIPO_BAIXA_LABELS } from '../../types/baixas.types';
 import type { Baixa } from '../../types/baixas.types';
 import { calcularStatusTransferencia } from '../../types/transferencias.types';
@@ -102,10 +103,10 @@ function LinhaDaTransferencia({ dado: t }: { dado: Transferencia }) {
         Transferência <SeloDeStatus dominio="transferencia" status={status} />
       </Titulo>
       <Campo rotulo="Setor">
-        {setor(t.setor_origem_id)} → {setor(t.setor_destino_id)}
+        {deParaTexto(t.setor_origem_id, t.setor_destino_id, setor)}
       </Campo>
       <Campo rotulo="Responsável">
-        {pessoa(t.responsavel_origem_id)} → {pessoa(t.responsavel_destino_id)}
+        {deParaTexto(t.responsavel_origem_id, t.responsavel_destino_id, pessoa)}
       </Campo>
       {t.motivo && <Campo rotulo="Motivo">{t.motivo}</Campo>}
       {t.motivo_rejeicao && <Campo rotulo="Motivo da rejeição">{t.motivo_rejeicao}</Campo>}

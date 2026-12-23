@@ -81,6 +81,12 @@ describe('histórico do bem', () => {
     expect(segundo).toContain('Sala cheia');
   });
 
+  it('destino vazio não vira traço nem "não muda"', async () => {
+    t.transferencias = [{ ...transferencia, responsavel_destino_id: null }];
+    await abrir();
+    expect(texto()).toContain('ana (sem mudança registrada)');
+  });
+
   it('sem movimentação, diz isso', async () => {
     t.transferencias = [{ ...transferencia, patrimonio_id: 2 }];
     b.baixas = [];

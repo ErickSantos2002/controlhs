@@ -59,13 +59,17 @@ export const VALIDOS_T: Validos<FiltrosDeTransferencia> = {
   ate: ehData,
 };
 
-/** `Oficina → Escritório`, ou `Oficina (não muda)` quando não há destino novo. */
+/**
+ * `Oficina → Escritório`, ou `Oficina (não muda)`. Destino vazio tanto pode ser "não
+ * mudou" quanto cadastro excluído depois (a API apaga o ID), então não se afirma.
+ */
 export function deParaTexto(
   origem: number | null | undefined,
   destino: number | null | undefined,
   nome: (id?: number | null) => string,
 ): string {
-  return !destino || destino === origem ? `${nome(origem)} (não muda)` : `${nome(origem)} → ${nome(destino)}`;
+  if (!destino) return `${nome(origem)} (sem mudança registrada)`;
+  return destino === origem ? `${nome(origem)} (não muda)` : `${nome(origem)} → ${nome(destino)}`;
 }
 
 export function recortarTransferencias(

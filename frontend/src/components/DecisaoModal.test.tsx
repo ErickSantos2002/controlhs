@@ -64,7 +64,7 @@ describe('decidir um pedido', () => {
     expect(texto()).toContain('Aprovar transferência #5');
     expect(texto()).toContain('Mesa');
     expect(texto()).toContain('Oficina → Escritório');
-    expect(texto()).toContain('ana (não muda)');
+    expect(texto()).toContain('ana (sem mudança registrada)');
     expect(texto()).toContain('Mudança de sala');
     expect(texto()).toContain('aguardando a efetivação');
   });

@@ -109,7 +109,7 @@ describe('detalhes da transferência', () => {
       'SN-1',
       '250,00',
       'Oficina → Escritório',
-      'ana (não muda)',
+      'ana (sem mudança registrada)',
       'Mudança de sala',
       'Pedida por beto',
       '10/03/2026',

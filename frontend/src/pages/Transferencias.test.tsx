@@ -33,6 +33,7 @@ import * as XLSX from 'xlsx';
 import { BaixasProvider } from '../context/BaixasContext';
 import { PatrimoniosProvider } from '../context/PatrimoniosContext';
 import { TransferenciasProvider } from '../context/TransferenciasContext';
+import toast from 'react-hot-toast';
 import * as controlapi from '../services/controlapi';
 import type { Transferencia } from '../types/transferencias.types';
 import Transferencias from './Transferencias';
@@ -141,6 +142,20 @@ describe('lista de transferências', () => {
     await escolher('Status', 'Pendente');
     expect(local.search).toBe('?status=pendente&setor=2&ordem=id');
     expect(ids()[0]).toBe('#1');
+  });
+
+  it('outra pessoa rejeitou antes: aprovar vira recusa por extenso, e a linha muda', async () => {
+    api.listTransferencias.mockResolvedValue(FASES);
+    await abrir();
+    await clicar('Aprovar transferência #1');
+    // A API aceita aprovar uma rejeitada e devolve o pedido, ainda rejeitado.
+    const rejeitada = base(1, { aprovado_por: 3, motivo_rejeicao: 'Sala cheia demais' });
+    api.aprovarTransferencia.mockResolvedValue(rejeitada);
+    api.listTransferencias.mockResolvedValue([rejeitada]);
+    await clicar('Aprovar');
+    expect(janela()).toContain('Esta transferência já foi rejeitada.');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(linhas()[0].textContent).toContain('Rejeitada');
   });
 
   it('gestor começa no setor dele; o endereço pode pedir todos', async () => {
