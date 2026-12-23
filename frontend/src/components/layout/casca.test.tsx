@@ -104,6 +104,15 @@ describe('menu lateral', () => {
     expect(aoFecharGaveta).toHaveBeenCalledTimes(1);
   });
 
+  it('no celular, a gaveta tem botão de fechar', async () => {
+    const aoFecharGaveta = vi.fn();
+    const caixa = await desenhar(menu({ gavetaAberta: true, aoFecharGaveta }));
+    const fechar = caixa.querySelector('aside button[aria-label="Fechar menu"]')!;
+    expect(fechar.classList).toContain('md:hidden');
+    await clicar(fechar);
+    expect(aoFecharGaveta).toHaveBeenCalledTimes(1);
+  });
+
   it('recolhido, cada link mantém o nome', async () => {
     const caixa = await desenhar(menu({ recolhida: true }));
     const nomes = [...caixa.querySelectorAll('nav a')].map((a) => a.textContent);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
+import { X } from 'lucide-react';
 import logo from '../../assets/HS2.ico';
 import { useAuth } from '../../hooks/useAuth';
 import { gruposDoMenu } from '../../lib/navegacao';
@@ -67,6 +68,14 @@ export function Sidebar({ recolhida, gavetaAberta, aoFecharGaveta }: SidebarProp
           <span className={cn('text-lg font-bold text-conteudo-heading', recolhida && 'md:hidden')}>
             ControlHS
           </span>
+          <button
+            type="button"
+            onClick={aoFecharGaveta}
+            aria-label="Fechar menu"
+            className="-mr-2 ml-auto rounded-lg p-2 text-conteudo-muted transition-colors hover:bg-surface-elevated hover:text-conteudo-heading md:hidden"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
 
         <nav

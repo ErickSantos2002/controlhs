@@ -36,6 +36,11 @@ const PROIBIDOS: [nome: string, padrao: RegExp, exemplo: string][] = [
     /\b(?:bg|text|border|ring|from|to|via|fill|stroke|divide|placeholder)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|pink|rose)-\d/,
     'text-gray-500',
   ],
+  [
+    'branco ou preto fixo',
+    /\b(?:bg|text|border|ring|from|to|via|fill|stroke|divide|placeholder)-(?:white|black)\b/,
+    'bg-white',
+  ],
   ['cor antiga', /(?:darkGray|mediumGray|lightGray|accentGray)\b/, 'bg-darkGray'],
   ['texto menor que 12px', /text-\[(?:\d|1[01])px\]/, 'text-[11px]'],
   ['animação em laço', /animate-(?:ping|pulse|bounce|blink)/, 'animate-ping'],
