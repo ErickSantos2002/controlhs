@@ -6,15 +6,17 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BarraDeFiltros } from '../components/BarraDeFiltros';
 import { PatrimonioModal } from '../components/PatrimonioModal';
 import { ExcluirPatrimonio } from '../components/patrimonios/ExcluirPatrimonio';
+import {
+  ativosEmMais,
+  FiltrosAVista,
+  MaisFiltros,
+} from '../components/patrimonios/FiltrosDosBens';
 import { AcaoDaLinha, EstadoDaLista, FIXA, Numeros } from '../components/PecasDaLista';
-import { SeletorDaLista } from '../components/SeletorDaLista';
 import { SeloDeStatus, STATUS } from '../components/SeloDeStatus';
 import {
   Button,
   Card,
-  Input,
   Pagination,
-  SelectMenu,
   Table,
   TableBody,
   TableCell,
@@ -42,24 +44,10 @@ import {
   travadosPara,
   VALIDOS_BENS,
   type CampoDeOrdem,
-  type FiltroEspecial,
-  type FiltrosDeBens,
 } from '../lib/patrimonios';
 import type { Patrimonio } from '../types/patrimonios.types';
 
 const POR_PAGINA = 10;
-
-const OPCOES_DE_STATUS = [
-  { value: 'todos', label: 'Todos os status' },
-  ...Object.entries(STATUS.patrimonio).map(([value, { rotulo }]) => ({ value, label: rotulo })),
-];
-
-const PERSONALIZADOS: { value: FiltroEspecial; label: string }[] = [
-  { value: 'nenhum', label: 'Nenhum' },
-  { value: 'antigos', label: 'Bens acima de 5 anos' },
-  { value: 'depreciados', label: 'Totalmente depreciados' },
-  { value: 'em_alta', label: 'Com alto valor residual' },
-];
 
 // Dez colunas não cabem com o respiro do kit (`px-4`), e o `cn` dele não troca
 // classe repetida: daí o `!`.
@@ -136,21 +124,10 @@ export default function Patrimonios() {
     }),
     [categorias, setores, usuarios],
   );
-  const pessoas = useMemo(() => usuarios.map((u) => ({ id: u.id, nome: u.username })), [usuarios]);
 
   const paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
   const pagina = Math.min(Math.max(1, pedida), paginas);
   const daPagina = visiveis.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
-
-  const ativosEmMais = diferentes.filter((c) =>
-    ['responsavel', 'de', 'ate', 'especial'].includes(c),
-  ).length;
-
-  /** Filtro por ID: `'todos'` é o seletor vazio. */
-  const porId = (nome: 'categoria' | 'setor' | 'responsavel') => ({
-    valor: filtros[nome] === 'todos' ? undefined : Number(filtros[nome]),
-    aoMudar: (escolhido?: number) => filtrar({ [nome]: escolhido ? String(escolhido) : 'todos' }),
-  });
 
   const abrirBem = (bem: Patrimonio) =>
     navigate(`/patrimonios/${bem.id}`, { state: { lista: pathname + search } });
@@ -186,67 +163,10 @@ export default function Patrimonios() {
         rotuloDaBusca="Buscar por ID, nome, descrição ou série"
         podeLimpar={diferentes.length > 0}
         aoLimpar={limpar}
-        ativosEmMais={ativosEmMais}
-        filtros={
-          <>
-            <div>
-              <SeletorDaLista
-                rotulo="Categoria"
-                variante="filter"
-                vazio="Todas as categorias"
-                itens={categorias}
-                {...porId('categoria')}
-              />
-            </div>
-            <div>
-              <SeletorDaLista
-                rotulo="Setor"
-                variante="filter"
-                vazio="Todos os setores"
-                itens={setores}
-                {...porId('setor')}
-              />
-            </div>
-            <div>
-              <SelectMenu
-                aria-label="Status"
-                options={OPCOES_DE_STATUS}
-                value={filtros.status}
-                onChange={(status) => filtrar({ status })}
-              />
-            </div>
-          </>
-        }
+        ativosEmMais={ativosEmMais(diferentes)}
+        filtros={<FiltrosAVista filtros={filtros} filtrar={filtrar} />}
         maisFiltros={
-          <>
-            <SeletorDaLista
-              rotulo="Responsável"
-              vazio="Todos os responsáveis"
-              itens={pessoas}
-              desabilitado={!veTodos}
-              {...porId('responsavel')}
-            />
-            <Input
-              label="Adquirido de"
-              type="date"
-              className="max-sm:text-base"
-              value={filtros.de}
-              onChange={(e) => filtrar({ de: e.target.value })}
-            />
-            <Input
-              label="Adquirido até"
-              type="date"
-              className="max-sm:text-base"
-              value={filtros.ate}
-              onChange={(e) => filtrar({ ate: e.target.value })}
-            />
-            <SelectMenu
-              label="Personalizado"
-              options={PERSONALIZADOS}
-              value={filtros.especial}
-              onChange={(v) => filtrar({ especial: v as FiltroEspecial })}
-            />
-          </>
+          <MaisFiltros filtros={filtros} filtrar={filtrar} travarResponsavel={!veTodos} />
         }
         acoes={
           <>

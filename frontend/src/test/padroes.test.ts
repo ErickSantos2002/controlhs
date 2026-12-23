@@ -34,6 +34,7 @@ const MIGRADOS: string[] = [
   'components/TransferenciaModal.tsx',
   'components/inventarios/ItemDaConferencia.tsx',
   'components/patrimonios/ExcluirPatrimonio.tsx',
+  'components/patrimonios/FiltrosDosBens.tsx',
   'components/patrimonios/HistoricoDoBem.tsx',
   'components/layout/AppLayout.tsx',
   'components/layout/Sidebar.tsx',
