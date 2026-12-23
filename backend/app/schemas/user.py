@@ -1,6 +1,6 @@
 # app/schemas/user.py
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from email_validator import validate_email, EmailNotValidError
 from datetime import datetime
@@ -76,7 +76,8 @@ class UserCreate(BaseModel):
         }
 
 class UserLogin(BaseModel):
-    username: str
+    # O nome fica na memória do limite de tentativas: não pode ser gigante.
+    username: str = Field(max_length=255)
     password: str
 
 class UserOut(BaseModel):

@@ -1,6 +1,7 @@
 # app/core/security.py
 
 from passlib.context import CryptContext
+from passlib.exc import PasswordSizeError, PasswordValueError
 from jose import JWTError, jwt
 from datetime import datetime, timedelta
 from typing import Optional
@@ -18,7 +19,11 @@ def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except (PasswordSizeError, PasswordValueError):
+        # Caractere nulo ou tamanho absurdo: é só uma senha errada, não um 500.
+        return False
 
 # JWT
 def create_access_token(data: dict, expires_delta: Optional[int] = None):

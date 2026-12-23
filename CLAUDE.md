@@ -88,8 +88,9 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 - **Senha:** `POST /login` (JSON) devolve JWT HS256 com `user_id`, `username`, `role`,
   `setor_id`. Rotas protegidas usam `Depends(get_current_user)` (`core/security.py`).
 - **Limite de senha:** 10 erros por usuário ou 50 por IP em 15 minutos dão 429 no `/login`
-  (`core/rate_limit.py`, igual ao ChamadosHS; em memória, zera ao reiniciar). A Microsoft não
-  passa por ele, e senha nova dada pelo administrador libera na hora.
+  (`core/rate_limit.py`, modelo do ChamadosHS; em memória, conta por processo e zera ao reiniciar).
+  A Microsoft não passa por ele, e senha nova dada pelo administrador libera o usuário na hora
+  (o IP não).
 - **Toda rota exige login.** A API **não sobe** se alguma ficar sem `get_current_user`
   (trava no fim de `app/main.py`); pública de propósito vai em `ROTAS_PUBLICAS`. Os routers
   de domínio põem o login em `APIRouter(dependencies=...)`; perfil com `exigir_perfil(...)`.

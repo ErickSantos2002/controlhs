@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     LOGIN_JANELA_SEGUNDOS: int = Field(default=900, ge=1, description="15 minutos")
     # Proxies nossos na frente da API (o Traefik). Cada um põe no FIM do
     # X-Forwarded-For o IP que viu; o começo vem de quem chama e pode ser
-    # forjado. Com 0, o cabeçalho é ignorado.
+    # forjado. 0 só serve sem proxy e sem `--forwarded-allow-ips`.
     PROXY_HOPS_CONFIAVEIS: int = Field(default=1, ge=0)
 
     # Logging

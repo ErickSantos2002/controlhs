@@ -109,6 +109,34 @@ def test_ip_forjado_no_comeco_do_cabecalho_nao_escapa(tentar):
     assert tentar(username="outro", ip="10.1.1.1, 203.0.113.1").status_code == 429
 
 
+def test_cabecalho_repetido_vale_o_ultimo(tentar, cliente):
+    def com_dois(nome):
+        return cliente.post(
+            "/login",
+            json={"username": nome, "password": "errada"},
+            headers=[("X-Forwarded-For", "9.9.9.9"), ("X-Forwarded-For", "203.0.113.1")],
+        ).status_code
+
+    for i in range(POR_IP):
+        assert com_dois(f"chute{i}") == 401
+    assert tentar(username="outro", ip="203.0.113.1").status_code == 429
+    assert tentar(username="outro", ip="9.9.9.9").status_code == 401
+
+
+def test_nome_gigante_e_recusado_sem_ocupar_memoria(tentar):
+    assert tentar(username="a" * 256).status_code == 422
+    assert not auth._falhas_por_usuario._eventos
+
+
+@pytest.mark.parametrize("senha", ["a\0b", "a" * 5000])
+def test_senha_que_nem_da_para_conferir_e_senha_errada(cliente, db, senha):
+    """Antes dava 500 só quando o usuário existia, e não contava."""
+    for nome in ("admin", "ninguem"):
+        r = cliente.post("/login", json={"username": nome, "password": senha})
+        assert r.status_code == 401
+        assert auth._falhas_por_usuario._eventos[nome]
+
+
 def test_senha_nova_do_administrador_libera(tentar, cliente, logar_como):
     errar(tentar, POR_USUARIO, username="fulano")
     logar_como("Administrador")

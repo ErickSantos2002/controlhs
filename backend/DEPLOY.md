@@ -165,7 +165,7 @@ WorkingDirectory=/home/controlhs/login-controlhs
 Environment="PATH=/home/controlhs/login-controlhs/venv/bin"
 EnvironmentFile=/home/controlhs/login-controlhs/.env
 ExecStart=/home/controlhs/login-controlhs/venv/bin/gunicorn app.main:app \
-    --workers 4 \
+    --workers 1 \
     --worker-class uvicorn.workers.UvicornWorker \
     --bind 127.0.0.1:8000 \
     --access-logfile /var/log/controlhs/access.log \

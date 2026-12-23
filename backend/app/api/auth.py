@@ -38,7 +38,8 @@ _falhas_por_ip = JanelaDeslizante(
 def _ip_do_cliente(request: Request) -> str:
     """O IP escrito pelo nosso proxy, contado do fim (ver PROXY_HOPS_CONFIAVEIS)."""
     hops = settings.PROXY_HOPS_CONFIAVEIS
-    partes = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    encaminhado = ",".join(request.headers.getlist("x-forwarded-for"))
+    partes = [p.strip() for p in encaminhado.split(",") if p.strip()]
     if hops and partes:
         return partes[max(0, len(partes) - hops)]
     return request.client.host if request.client else "desconhecido"
