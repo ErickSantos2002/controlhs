@@ -29,9 +29,16 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = Field(default="development", description="Ambiente: development, staging ou production")
     DEBUG: bool = Field(default=True, description="Modo debug (desabilitar em produção)")
 
-    # Rate Limiting - REMOVIDO (manter campos para retrocompatibilidade com .env antigos)
-    RATE_LIMIT_ENABLED: bool = Field(default=False, description="[DEPRECATED] Rate limiting removido")
-    RATE_LIMIT_PER_MINUTE: int = Field(default=100, description="[DEPRECATED] Não usado")
+    # Limite de tentativas de senha no /login, igual ao do ChamadosHS. Só conta
+    # as que falham. O por usuário segura quem troca de IP; o por IP, quem testa
+    # muitos usuários. Este é folgado porque o escritório sai todo por um IP só.
+    LOGIN_MAX_FALHAS_POR_USUARIO: int = Field(default=10, ge=1)
+    LOGIN_MAX_FALHAS_POR_IP: int = Field(default=50, ge=1)
+    LOGIN_JANELA_SEGUNDOS: int = Field(default=900, ge=1, description="15 minutos")
+    # Proxies nossos na frente da API (o Traefik). Cada um põe no FIM do
+    # X-Forwarded-For o IP que viu; o começo vem de quem chama e pode ser
+    # forjado. Com 0, o cabeçalho é ignorado.
+    PROXY_HOPS_CONFIAVEIS: int = Field(default=1, ge=0)
 
     # Logging
     LOG_LEVEL: str = Field(default="INFO", description="Nível de log: DEBUG, INFO, WARNING, ERROR")

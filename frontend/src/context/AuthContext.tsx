@@ -93,6 +93,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       (err) => {
         if (!err.response) return 'Erro de conexão com o servidor.';
         if (err.response.status === 401) return 'Usuário ou senha incorretos.';
+        // A API diz quanto esperar.
+        if (err.response.status === 429)
+          return err.response.data?.detail || 'Muitas tentativas. Tente mais tarde.';
         if (err.response.status >= 500)
           return 'Erro no servidor. Tente novamente mais tarde.';
         return 'Erro ao realizar login. Verifique os dados e tente novamente.';

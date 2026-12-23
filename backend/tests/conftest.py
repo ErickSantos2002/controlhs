@@ -23,6 +23,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app.api import auth  # noqa: E402
 from app.core.security import get_current_user, hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.role import Role  # noqa: E402
@@ -32,6 +33,13 @@ from app.utils.db import Base, get_db  # noqa: E402
 
 # Cifrar é lento de propósito: uma vez basta para todos os testes.
 SENHA = hash_password("x")
+
+
+@pytest.fixture(autouse=True)
+def sem_falhas_de_login():
+    """A conta de tentativas vive no processo: um teste não pode bloquear o outro."""
+    auth._falhas_por_usuario.reset()
+    auth._falhas_por_ip.reset()
 
 
 @pytest.fixture

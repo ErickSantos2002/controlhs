@@ -82,6 +82,16 @@ describe('Login', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(tema === 'dark');
   });
 
+  it('diz quanto esperar depois de muitas tentativas', async () => {
+    const detail = 'Muitas tentativas de login. Tente de novo em 15 minutos.';
+    api.login.mockRejectedValue({ response: { status: 429, data: { detail } } });
+    const caixa = await abrir();
+
+    await entrar(caixa);
+
+    expect(caixa.querySelector('[role="alert"]')?.textContent).toContain(detail);
+  });
+
   it('mostra o erro de senha', async () => {
     api.login.mockRejectedValue({ response: { status: 401 } });
     const caixa = await abrir();

@@ -129,10 +129,6 @@ CORS_ORIGINS=https://controlhs.com,https://app.controlhs.com
 ENVIRONMENT=production
 DEBUG=False
 
-# Rate Limiting
-RATE_LIMIT_ENABLED=True
-RATE_LIMIT_PER_MINUTE=100
-
 # Logging
 LOG_LEVEL=INFO
 ```
@@ -404,7 +400,7 @@ sudo systemctl status controlhs-api
 [ ] Firewall configurado (portas 80, 443)
 [ ] Aplicação testada
 [ ] CORS configurado com domínios corretos
-[ ] Rate limiting habilitado
+[ ] Limite de tentativas no login respondendo 429
 ```
 
 ---

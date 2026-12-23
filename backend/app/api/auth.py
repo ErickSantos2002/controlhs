@@ -1,6 +1,7 @@
 # app/api/auth.py
 
 import logging
+import math
 import secrets
 from typing import Optional
 
@@ -12,6 +13,7 @@ from app.schemas.user import UserCreate, UserLogin, UserOut, UserUpdate, UserAdm
 from app.schemas.auth import TicketRequest, SsoStatus
 from app.core import microsoft
 from app.core.config import settings
+from app.core.rate_limit import JanelaDeslizante
 from app.services import sso_ticket_service
 from app.utils.logs import registrar_log
 from app.models.user import User
@@ -24,6 +26,46 @@ from app.core.security import get_current_user, exigir_perfil
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+_falhas_por_usuario = JanelaDeslizante(
+    settings.LOGIN_MAX_FALHAS_POR_USUARIO, settings.LOGIN_JANELA_SEGUNDOS
+)
+_falhas_por_ip = JanelaDeslizante(
+    settings.LOGIN_MAX_FALHAS_POR_IP, settings.LOGIN_JANELA_SEGUNDOS
+)
+
+
+def _ip_do_cliente(request: Request) -> str:
+    """O IP escrito pelo nosso proxy, contado do fim (ver PROXY_HOPS_CONFIAVEIS)."""
+    hops = settings.PROXY_HOPS_CONFIAVEIS
+    partes = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    if hops and partes:
+        return partes[max(0, len(partes) - hops)]
+    return request.client.host if request.client else "desconhecido"
+
+
+def _chave_usuario(username: str) -> str:
+    # O login não liga para maiúsculas; se a conta ligasse, bastaria trocá-las.
+    return username.strip().lower()
+
+
+def _barrar_excesso_de_tentativas(chave: str, ip: str) -> None:
+    """429 para quem já errou demais, mesmo que agora a senha esteja certa."""
+    espera = max(
+        _falhas_por_usuario.segundos_ate_liberar(chave),
+        _falhas_por_ip.segundos_ate_liberar(ip),
+    )
+    if not espera:
+        return
+    minutos = math.ceil(espera / 60)
+    raise HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=(
+            f"Muitas tentativas de login. Tente de novo em {minutos} minuto{'s' if minutos > 1 else ''}"
+            + (" ou entre com a Microsoft." if settings.sso_ativo else ".")
+        ),
+        headers={"Retry-After": str(espera)},
+    )
 
 
 def _emitir_token(user: User) -> dict:
@@ -121,12 +163,18 @@ def register(
 
 
 @router.post("/login")
-def login(user_in: UserLogin, db: Session = Depends(get_db)):
+def login(user_in: UserLogin, request: Request, db: Session = Depends(get_db)):
     """
     Autentica um usuário e retorna um token JWT.
     
     🆕 Agora retorna também o setor_id no token.
+
+    Erros demais, por usuário ou por IP, dão 429 por um tempo. Entrar pela
+    Microsoft não passa por aqui e continua funcionando.
     """
+    chave, ip = _chave_usuario(user_in.username), _ip_do_cliente(request)
+    _barrar_excesso_de_tentativas(chave, ip)
+
     user = (
         db.query(User)
         .filter(func.lower(User.username) == user_in.username.lower())
@@ -134,11 +182,16 @@ def login(user_in: UserLogin, db: Session = Depends(get_db)):
     )
 
     if not user or not verify_password(user_in.password, user.password_hash):
+        _falhas_por_usuario.registrar(chave)
+        _falhas_por_ip.registrar(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password"
         )
 
+    # Só a conta do usuário: se zerasse a do IP, quem tem um login poderia
+    # testar as senhas dos outros sem limite.
+    _falhas_por_usuario.limpar(chave)
     return _emitir_token(user)
 
 
@@ -250,6 +303,9 @@ def update_user(
 
     db.commit()
     db.refresh(user)
+    if user_in.password:
+        # Quem ganhou senha nova entra já, sem esperar o bloqueio passar.
+        _falhas_por_usuario.limpar(_chave_usuario(user.username))
     if user.email != email_anterior:
         _registrar_troca_de_email(db, user.id, current_user.id, email_anterior, user.email)
     return user
