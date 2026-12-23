@@ -718,7 +718,7 @@ const PatrimoniosContent: React.FC = () => {
                 <thead className="bg-gray-50 dark:bg-[#2a2a2a] border-b border-gray-200 dark:border-[#2d2d2d]">
                   <tr>
                     <th
-                      className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
+                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
                       onClick={() => handleOrdenar('id')}
                     >
                       <div className="flex items-center justify-center gap-1">
@@ -727,7 +727,7 @@ const PatrimoniosContent: React.FC = () => {
                       </div>
                     </th>
                     <th
-                      className="px-4 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
+                      className="px-2 2xl:px-4 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
                       onClick={() => handleOrdenar('nome')}
                     >
                       <div className="flex items-center gap-1">
@@ -735,17 +735,17 @@ const PatrimoniosContent: React.FC = () => {
                         <OrdenacaoIcon campo="nome" />
                       </div>
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Categoria
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Responsável
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Setor
                     </th>
                     <th
-                      className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
+                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
                       onClick={() => handleOrdenar('data_aquisicao')}
                     >
                       <div className="flex items-center justify-center gap-1">
@@ -754,7 +754,7 @@ const PatrimoniosContent: React.FC = () => {
                       </div>
                     </th>
                     <th
-                      className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
+                      className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-[#333333] transition-colors"
                       onClick={() => handleOrdenar('valor_atual')}
                     >
                       <div className="flex items-center justify-center gap-1">
@@ -762,13 +762,13 @@ const PatrimoniosContent: React.FC = () => {
                         <OrdenacaoIcon campo="valor_atual" />
                       </div>
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Depreciação
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-2 2xl:px-4 py-3 text-center text-xs font-medium text-gray-700 dark:text-gray-400 uppercase tracking-wider">
                       Ações
                     </th>
                   </tr>
@@ -780,10 +780,10 @@ const PatrimoniosContent: React.FC = () => {
                       key={patrimonio.id}
                       className="hover:bg-gray-50 dark:hover:bg-[#2a2a2a] transition-colors"
                     >
-                      <td className="px-4 py-3 text-sm text-center font-semibold text-gray-900 dark:text-gray-100">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-gray-900 dark:text-gray-100">
                         {patrimonio.id}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
+                      <td className="px-2 2xl:px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
                         {patrimonio.nome}
                         {patrimonio.numero_serie && (
                           <span className="block text-xs text-gray-500 dark:text-gray-400">
@@ -791,32 +791,32 @@ const PatrimoniosContent: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
                         {getCategoriaNome(patrimonio.categoria_id)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
                         {getResponsavelNome(patrimonio.responsavel_id)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
                         {getSetorNome(patrimonio.setor_id)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center text-gray-700 dark:text-gray-300">
                         {patrimonio.data_aquisicao
                           ? new Date(
                               patrimonio.data_aquisicao,
                             ).toLocaleDateString('pt-BR')
                           : 'N/A'}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center font-semibold text-blue-600 dark:text-blue-400">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-blue-600 dark:text-blue-400">
                         {formatCurrency(patrimonio.valor_atual)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-center font-semibold text-yellow-600 dark:text-yellow-400">
+                      <td className="px-2 2xl:px-4 py-3 text-sm text-center font-semibold text-yellow-600 dark:text-yellow-400">
                         {formatCurrency(
                           (patrimonio.valor_aquisicao || 0) -
                             (patrimonio.valor_atual || 0),
                         )}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-2 2xl:px-4 py-3 text-center">
                         <span
                           className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                             patrimonio.status === 'ativo'
@@ -829,7 +829,7 @@ const PatrimoniosContent: React.FC = () => {
                           {getStatusDisplay(patrimonio.status)}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-2 2xl:px-4 py-3">
                         <div className="flex items-center justify-center gap-2">
                           <button
                             onClick={() => handleView(patrimonio)}
