@@ -83,10 +83,10 @@ describe('Log de Auditoria', () => {
     await abrir('?pagina=2');
     expect(api).toHaveBeenLastCalledWith({ skip: 10, limit: 10, busca: undefined });
     expect(acoes()[0]).toBe('Ação 15');
-    await buscar('Usuário');
-    expect(new URLSearchParams(local.search).get('busca')).toBe('Usuário');
+    await buscar(' Usuário ');
+    expect(new URLSearchParams(local.search).get('busca')).toContain('Usuário');
     expect(local.search).not.toContain('pagina');
-    expect(api).toHaveBeenLastCalledWith({ skip: 0, limit: 10, busca: 'users' });
+    expect(api).toHaveBeenLastCalledWith({ skip: 0, limit: 10, busca: 'Usuário' });
   });
 
   it('página que não existe vira a última', async () => {

@@ -1,6 +1,8 @@
 """O log é do administrador e só a API grava nele; setor e categoria em uso não se excluem."""
 
+import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -11,6 +13,7 @@ from app.models.patrimonio import Patrimonio
 from app.models.setor import Setor
 from app.models.transferencia import Transferencia
 from app.models.user import User
+from app.utils.nomes_do_log import ACOES, ENTIDADES
 
 NAO_ADMIN = ("Gerente", "Gestor", "Usuário")
 
@@ -42,6 +45,42 @@ def test_registros_do_mesmo_instante_saem_pelo_mais_novo(cliente, db, logar_como
     logar_como("Administrador")
     paginas = [cliente.get(f"/logs/?limit=1&skip={i}").json()["logs"][0]["id"] for i in range(3)]
     assert paginas == [3, 2, 1]
+
+
+@pytest.mark.parametrize("busca, esperados", [
+    ("e-mail", [1]),
+    ("Alteração", [1]),
+    ("alteracao de", [1]),
+    ("alteracao_de_email", [1]),
+    ("Usuário", [1]),
+    ("USUARIO", [1]),
+    ("Patrimônio", [2, 3]),
+    ("item de inventário", [4]),
+    ("Efetivação", [2]),
+    ("gestor", [3]),
+    ("  ", [1, 2, 3, 4, 5]),
+    ("criar baixa", []),
+    ("Solicitação de baixa", [5]),
+    ("nada disso", []),
+])
+def test_busca_pelo_nome_que_a_tela_mostra(cliente, db, logar_como, busca, esperados):
+    autor = User(id=77, username="gestor77", password_hash="x", role_id=1)
+    db.add(autor)
+    db.add_all([
+        LogAuditoria(id=1, acao="alteracao_de_email", entidade="users"),
+        LogAuditoria(id=2, acao="Efetivação de Transferência", entidade="patrimonios"),
+        LogAuditoria(id=3, acao="Outra", entidade="patrimonios", usuario_id=77),
+        LogAuditoria(id=4, acao="Outra", entidade="itens_inventario"),
+        LogAuditoria(id=5, acao="criar_baixa", entidade="baixa"),
+    ])
+    db.commit()
+    logar_como("Administrador")
+    resposta = cliente.get("/logs/", params={"busca": busca, "limit": 2}).json()
+    assert resposta["total"] == len(esperados)
+    achados = []
+    for pula in range(0, 6, 2):
+        achados += cliente.get("/logs/", params={"busca": busca, "limit": 2, "skip": pula}).json()["logs"]
+    assert sorted(l["id"] for l in achados) == esperados
 
 
 @pytest.fixture
@@ -117,3 +156,9 @@ def test_escopo_de_inventario_nao_se_exclui(cliente, cadastros, logar_como, cami
 def test_sem_uso_se_exclui(cliente, cadastros, logar_como, caminho):
     logar_como("Gerente")
     assert cliente.delete(caminho).status_code == 204
+
+
+def test_nomes_do_log_iguais_aos_da_tela():
+    tela = (Path(__file__).parents[2] / "frontend/src/lib/logs.ts").read_text(encoding="utf-8")
+    pares = dict(re.findall(r"\['(\w+)', '([^']+)'\]", tela))
+    assert pares == {**ACOES, **ENTIDADES}

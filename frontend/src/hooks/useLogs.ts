@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { mensagemDeErro } from '../lib/erros';
-import { termoDaBusca } from '../lib/logs';
 import { listLogs } from '../services/controlapi';
 import type { Log } from '../types/logs.types';
 
@@ -35,7 +34,7 @@ export function useLogs(busca: string, pagina: number) {
       listLogs({
         skip: (p - 1) * LOGS_POR_PAGINA,
         limit: LOGS_POR_PAGINA,
-        busca: termoDaBusca(busca) || undefined,
+        busca: busca.trim() || undefined,
       });
     setEstado((e) => ({ ...e, buscando: true, erro: null }));
     try {

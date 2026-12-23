@@ -276,6 +276,9 @@ describe('cadastros simulados', () => {
     expect(b.logs.length).toBe(b.total);
     expect(b.total).toBeLessThan(30);
     expect(b.total).toBeGreaterThan(0);
+    const e = admin('GET', '/logs/?limit=50&busca=e-mail').corpo as Pagina;
+    expect(e.total).toBeGreaterThan(0);
+    expect(e.logs.every((l) => l.acao === 'alteracao_de_email')).toBe(true);
     expect(como('gerente')('GET', '/logs/').status).toBe(403);
   });
 });

@@ -9,6 +9,7 @@ from app.models.log_auditoria import LogAuditoria
 from app.models.user import User
 from app.schemas.log_auditoria import LogAuditoriaOut, LogAuditoriaListResponse
 from app.core.security import exigir_perfil
+from app.utils.nomes_do_log import codigos_com_nome
 
 # Só leitura, e só do administrador: o log guarda dado de pessoa (troca de
 # e-mail). Quem grava é a própria API, com `registrar_log`; uma rota de escrita
@@ -74,12 +75,16 @@ def list_logs(
         except ValueError:
             raise HTTPException(status_code=400, detail="Formato de data_fim inválido. Use YYYY-MM-DD")
 
+    busca = (busca or "").strip()
     if busca:
-        # Busca geral em ação, entidade ou username
+        # No que está gravado, no nome que a tela mostra e em quem fez
+        acoes, entidades = codigos_com_nome(busca)
         query = query.outerjoin(User, LogAuditoria.usuario_id == User.id).filter(
             or_(
                 LogAuditoria.acao.ilike(f"%{busca}%"),
                 LogAuditoria.entidade.ilike(f"%{busca}%"),
+                LogAuditoria.acao.in_(acoes),
+                LogAuditoria.entidade.in_(entidades),
                 User.username.ilike(f"%{busca}%")
             )
         )

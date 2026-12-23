@@ -1,5 +1,7 @@
 import type { Plugin } from 'vite';
 import * as dados from './dados';
+import { normalizar } from '../src/lib/filtros';
+import { nomeDaAcao, nomeDaEntidade } from '../src/lib/logs';
 
 /**
  * API de mentira, só para o servidor local (`npm run dev:simulado`).
@@ -559,11 +561,15 @@ export function responder(
       const log = dados.logs.find((l) => String(l.id) === id);
       return log ? ok(log) : erro(404, 'Não encontrado');
     }
-    const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
+    const busca = normalizar((url.searchParams.get('busca') ?? '').trim());
     const pula = Number(url.searchParams.get('skip') ?? 0);
     const limite = Number(url.searchParams.get('limit') ?? 50);
     const achados = dados.logs
-      .filter((l) => [l.acao, l.entidade, l.usuario].some((v) => v.toLowerCase().includes(busca)))
+      .filter((l) =>
+        [l.acao, l.entidade, l.usuario, nomeDaAcao(l.acao), nomeDaEntidade(l.entidade)].some((v) =>
+          normalizar(v).includes(busca),
+        ),
+      )
       .sort((a, b) => b.id - a.id);
     return ok({
       total: achados.length,
