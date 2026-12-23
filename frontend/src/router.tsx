@@ -51,7 +51,7 @@ export default function AppRoutes() {
           <Route path="/baixas" element={<Baixas />} />
           <Route path="/inventarios" element={<Inventarios />} />
           <Route path="/inventarios/:id/conferencia" element={<InventarioConferencia />} />
-          <Route path="/cadastros" element={antiga('cadastros', <CadastrosBasicos />)} />
+          <Route path="/cadastros" element={<CadastrosBasicos />} />
           <Route
             path="/logs"
             element={<RequireAdmin>{antiga('logs', <Logs />)}</RequireAdmin>}

@@ -10,7 +10,6 @@ import { ThemeProvider } from './context/ThemeContext';
 import { TransferenciasProvider } from './context/TransferenciasContext';
 import { PatrimoniosProvider } from './context/PatrimoniosContext';
 import { BaixasProvider } from './context/BaixasContext';
-import { CadastrosProvider } from './context/CadastrosContext';
 import { InventarioProvider } from './context/InventarioContext';
 import { LogsProvider } from './context/LogsContext';
 import './styles/index.css'; // Importa o Tailwind e estilos globais
@@ -24,11 +23,9 @@ function ProvedoresDeDados({ children }: { children: ReactNode }) {
     <PatrimoniosProvider>
       <TransferenciasProvider>
         <BaixasProvider>
-          <CadastrosProvider>
-            <InventarioProvider>
-              <LogsProvider>{children}</LogsProvider>
-            </InventarioProvider>
-          </CadastrosProvider>
+          <InventarioProvider>
+            <LogsProvider>{children}</LogsProvider>
+          </InventarioProvider>
         </BaixasProvider>
       </TransferenciasProvider>
     </PatrimoniosProvider>

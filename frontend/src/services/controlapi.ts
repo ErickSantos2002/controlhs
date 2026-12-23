@@ -122,27 +122,9 @@ export async function listUsuarios() {
   return data;
 }
 
-export async function getUserById(user_id: number) {
-  const { data } = await api.get(`/users/${user_id}`);
-  return data;
-}
-
 export async function updateUser(user_id: number, payload: any) {
   const { data } = await api.put(`/users/${user_id}`, payload);
   return data;
-}
-
-// Função específica para atualizar senha
-export async function updateUserPassword(userId: number, novaSenha: string) {
-  try {
-    const response = await api.put(`/users/${userId}`, {
-      password: novaSenha,
-    });
-    return response.data;
-  } catch (error: any) {
-    console.error('Erro ao atualizar senha:', error);
-    throw error;
-  }
 }
 
 // ========================================

@@ -79,3 +79,75 @@ export function nomeRepetido(nome: string, lista: Linha[], ignorar?: number): bo
   const igual = (v: string) => v.trim().toLowerCase();
   return lista.some((x) => x.id !== ignorar && igual(nomeDo(x)) === igual(nome));
 }
+
+export type Aba = 'categorias' | 'setores' | 'usuarios';
+
+/** Os textos de cada aba: o gênero muda, então nenhum é montado por pedaços. */
+export const TEXTOS: Record<
+  Aba,
+  Record<
+    | 'nome'
+    | 'busca'
+    | 'novo'
+    | 'criar'
+    | 'editar'
+    | 'excluir'
+    | 'detalhe'
+    | 'criado'
+    | 'atualizado'
+    | 'excluido'
+    | 'repetido'
+    | 'vazio'
+    | 'semResultado',
+    string
+  > & { total: [string, string] }
+> = {
+  categorias: {
+    nome: 'Categorias',
+    busca: 'Buscar por nome ou descrição',
+    novo: 'Nova categoria',
+    criar: 'Criar categoria',
+    editar: 'Editar categoria',
+    excluir: 'Excluir categoria',
+    detalhe: 'Categoria',
+    criado: 'Categoria criada.',
+    atualizado: 'Categoria atualizada.',
+    excluido: 'Categoria excluída.',
+    repetido: 'Já existe uma categoria com esse nome',
+    vazio: 'Nenhuma categoria cadastrada.',
+    semResultado: 'Nenhuma categoria para mostrar com essa busca.',
+    total: ['categoria', 'categorias'],
+  },
+  setores: {
+    nome: 'Setores',
+    busca: 'Buscar por nome ou descrição',
+    novo: 'Novo setor',
+    criar: 'Criar setor',
+    editar: 'Editar setor',
+    excluir: 'Excluir setor',
+    detalhe: 'Setor',
+    criado: 'Setor criado.',
+    atualizado: 'Setor atualizado.',
+    excluido: 'Setor excluído.',
+    repetido: 'Já existe um setor com esse nome',
+    vazio: 'Nenhum setor cadastrado.',
+    semResultado: 'Nenhum setor para mostrar com essa busca.',
+    total: ['setor', 'setores'],
+  },
+  usuarios: {
+    nome: 'Usuários',
+    busca: 'Buscar por nome ou perfil',
+    novo: 'Novo usuário',
+    criar: 'Criar usuário',
+    editar: 'Editar usuário',
+    excluir: '',
+    detalhe: 'Usuário',
+    criado: 'Usuário criado.',
+    atualizado: 'Usuário atualizado.',
+    excluido: '',
+    repetido: 'Este nome de usuário já está em uso',
+    vazio: 'Nenhum usuário cadastrado.',
+    semResultado: 'Nenhum usuário para mostrar com essa busca.',
+    total: ['usuário', 'usuários'],
+  },
+};

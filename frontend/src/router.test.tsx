@@ -73,7 +73,6 @@ describe('rotas', () => {
   });
 
   it.each([
-    '/cadastros',
     '/logs',
   ])('%s está na moldura das telas antigas', async (endereco) => {
     const caixa = await abrir(endereco, 'Administrador');
@@ -89,6 +88,7 @@ describe('rotas', () => {
     '/patrimonios/1',
     '/transferencias',
     '/baixas',
+    '/cadastros',
   ])('%s já é do visual novo, fora da moldura', async (endereco) => {
     const caixa = await abrir(endereco, 'Administrador');
     expect(caixa.querySelector('main')!.textContent).toContain('pagina');
