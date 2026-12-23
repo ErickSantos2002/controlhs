@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { consumirNonceSso, TICKET_INVALIDO } from '../lib/sso';
-import logo from '../assets/logo.png';
+import { MolduraDeEntrada } from '../components/layout/MolduraDeEntrada';
+import { Alert, Button, Spinner } from '../components/ui';
 
 /**
  * Volta do login com Microsoft: `/auth/callback?ticket=<opaco>`. Copiado do
@@ -47,29 +48,25 @@ const AuthCallback: React.FC = () => {
   }, [entrarComTicket, navigate]);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center dark bg-darkGray px-6">
-      <div className="w-full max-w-[360px] space-y-5 text-center">
-        <img src={logo} alt="Health &amp; Safety" className="mx-auto max-h-[60px] object-contain" />
-        {falhou ? (
-          <>
-            <div
-              role="alert"
-              className="text-sm text-red-400 text-center bg-red-900/40 p-2 rounded-lg border border-red-500/40"
-            >
-              {error || TICKET_INVALIDO}
-            </div>
-            <Link to="/login" replace className="text-sm font-medium text-blue-400 hover:underline">
-              Voltar para o login
-            </Link>
-          </>
-        ) : (
-          <div className="flex items-center justify-center gap-3 text-gray-200">
-            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-            <span>Entrando…</span>
-          </div>
-        )}
-      </div>
-    </div>
+    <MolduraDeEntrada titulo={falhou ? 'Não foi possível entrar' : 'Entrando…'}>
+      {falhou ? (
+        <div className="space-y-5">
+          <Alert variant="danger">{error || TICKET_INVALIDO}</Alert>
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => navigate('/login', { replace: true })}
+          >
+            Voltar para o login
+          </Button>
+        </div>
+      ) : (
+        <div role="status" className="flex items-center gap-3 text-sm text-conteudo-muted">
+          <Spinner aria-hidden="true" />
+          Confirmando o acesso com a Microsoft
+        </div>
+      )}
+    </MolduraDeEntrada>
   );
 };
 
