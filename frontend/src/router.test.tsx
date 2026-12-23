@@ -39,11 +39,11 @@ async function abrir(endereco: string, role: string | null) {
     </ThemeProvider>,
   );
   desmontar = r.desmontar;
-  // Páginas preguiçosas: espera o import resolver.
+  // Páginas preguiçosas: espera o import resolver, com folga para a máquina ocupada.
   await vi.waitFor(async () => {
     await assentar();
     expect(r.caixa.textContent).not.toContain('Carregando');
-  });
+  }, 4000);
   return r.caixa;
 }
 

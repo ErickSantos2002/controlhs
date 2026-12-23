@@ -247,6 +247,8 @@ describe('Dashboard', () => {
     const lugar = [...document.querySelectorAll('section li span')].find((s) => s.textContent === nome)!;
     expect(lugar.className).toContain('break-words');
     expect(lugar.className).toContain('min-w-0');
+    // Sem coluna declarada, a grade cresce com a palavra e a página rola de lado no celular.
+    expect(lugar.closest('.grid')!.className).toContain('grid-cols-1');
   });
 
   it('não repete a tabela de Patrimônios', async () => {
