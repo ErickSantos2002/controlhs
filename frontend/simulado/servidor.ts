@@ -6,8 +6,8 @@ import * as dados from './dados';
  *
  * Existe porque o `npm run dev` fala com a API de PRODUÇÃO. Aqui nada sai do
  * computador: o que não está previsto responde 404 e escrita responde 501. A
- * exceção são os inventários, a conferência deles, os bens, os anexos, as transferências
- * e as baixas, que gravam em memória até reiniciar.
+ * exceção são os inventários, a conferência deles, os bens, os anexos, as transferências,
+ * as baixas e os cadastros, que gravam em memória até reiniciar.
  */
 
 export interface Resposta {
@@ -301,7 +301,7 @@ function gravarTransferencia(
   }
   if (metodo !== 'POST') return null;
 
-  const doSetor = role.name !== 'Gestor' || [t.setor_origem_id, t.setor_destino_id].includes(setor_id);
+  const doSetor = role.name !== 'Gestor' || [t.setor_origem_id, t.setor_destino_id].some((s) => s === setor_id);
   const semPermissao = !decide || (acao !== 'efetivar' && !doSetor);
 
   if (acao === 'aprovar') {
@@ -404,6 +404,99 @@ function gravarBaixa(
   );
 }
 
+/** Criar, alterar e excluir categoria ou setor, com as recusas da API. */
+function gravarCadastro(
+  metodo: string,
+  [recurso, id]: string[],
+  corpo: unknown,
+  { role }: Usuario,
+): Resposta | null {
+  const c = (corpo ?? {}) as { nome?: string; descricao?: string | null };
+  if (!['Administrador', 'Gerente'].includes(role.name)) return erro(403, 'Sem permissão.');
+  if (pediuFalha(c.nome)) return erro(500, 'Erro simulado');
+  const setor = recurso === 'setores';
+  const lista = setor ? dados.setores : dados.categorias;
+  const agora = new Date().toISOString();
+
+  if (metodo === 'POST' && !id) {
+    if (!c.nome) return erro(422, 'Falta o nome');
+    if (lista.some((x) => x.nome.toLowerCase() === c.nome!.toLowerCase()))
+      return erro(400, setor ? 'Setor já cadastrado.' : 'Categoria já cadastrada.');
+    const novo = {
+      id: proximoId(lista),
+      nome: c.nome,
+      descricao: c.descricao ?? null,
+      criado_em: agora,
+      atualizado_em: agora,
+    };
+    lista.push(novo);
+    return ok(novo);
+  }
+
+  const item = lista.find((x) => x.id === Number(id));
+  if (!item) return erro(404, setor ? 'Setor não encontrado.' : 'Categoria não encontrada.');
+  if (metodo === 'PUT') return ok(Object.assign(item, c, { atualizado_em: agora }));
+  if (metodo !== 'DELETE') return null;
+
+  if (!setor && dados.patrimonios.some((b) => b.categoria_id === item.id))
+    return erro(400, 'Não é possível excluir: há bens ligados a esta categoria.');
+  const usa =
+    dados.patrimonios.some((b) => b.setor_id === item.id) ||
+    dados.usuarios.some((u) => u.setor_id === item.id) ||
+    dados.transferencias.some((t) => [t.setor_origem_id, t.setor_destino_id].includes(item.id));
+  if (setor && usa)
+    return erro(400, 'Não é possível excluir: há bens, pessoas ou transferências ligados a este setor.');
+  apagar(lista, (x) => x === item);
+  return { status: 204, corpo: null };
+}
+
+/** Criar usuário (`/register`) e alterar (`/users/{id}`), com as recusas da API. */
+function gravarUsuario(
+  metodo: string,
+  [recurso, id]: string[],
+  corpo: unknown,
+  { role }: Usuario,
+): Resposta | null {
+  const cria = recurso === 'register' && metodo === 'POST';
+  if (!cria && !(recurso === 'users' && metodo === 'PUT' && id)) return null;
+  if (role.name !== 'Administrador') return erro(403, 'Sem permissão.');
+  const c = (corpo ?? {}) as {
+    username?: string;
+    password?: string;
+    role_name?: string;
+    setor_id?: number | null;
+    email?: string | null;
+  };
+  if (pediuFalha(c.username, c.password)) return erro(500, 'Erro simulado');
+  const alvo = dados.usuarios.find((u) => u.id === Number(id));
+  if (!cria && !alvo) return erro(404, 'User not found');
+  if (c.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email))
+    return { status: 422, corpo: { detail: [{ loc: ['body', 'email'], msg: 'e-mail inválido' }] } };
+  if (cria && dados.usuarios.some((u) => u.username === c.username))
+    return erro(400, 'Username already registered');
+  if (c.email && [...dados.emails].some(([dono, e]) => e === c.email && dono !== alvo?.id))
+    return erro(400, 'E-mail já cadastrado em outro usuário');
+
+  const perfis = ['Administrador', 'Gerente', 'Gestor', 'Usuário'];
+  const nomeDoPerfil = c.role_name ?? alvo?.role.name ?? 'Usuário';
+  const mudanca = {
+    username: c.username ?? alvo?.username ?? '',
+    role: { id: perfis.indexOf(nomeDoPerfil) + 1, name: nomeDoPerfil },
+    // Como a API: nulo não mexe, zero tira.
+    setor_id: c.setor_id === 0 ? null : (c.setor_id ?? alvo?.setor_id ?? null),
+  };
+  const usuario = alvo ?? {
+    ...mudanca,
+    id: proximoId(dados.usuarios),
+    created_at: new Date().toISOString(),
+  };
+  if (cria) dados.usuarios.push(usuario);
+  else Object.assign(usuario, mudanca);
+  if (c.email) dados.emails.set(usuario.id, c.email);
+  else if (c.email !== undefined) dados.emails.delete(usuario.id);
+  return ok({ ...usuario, email: dados.emails.get(usuario.id) ?? null });
+}
+
 export function responder(
   metodo: string,
   caminho: string,
@@ -439,19 +532,37 @@ export function responder(
               ? gravarTransferencia(metodo, partes, corpo, usuario)
               : recurso === 'baixas'
                 ? gravarBaixa(metodo, partes, corpo, usuario)
-                : null;
+                : recurso === 'categorias' || recurso === 'setores'
+                  ? gravarCadastro(metodo, partes, corpo, usuario)
+                  : gravarUsuario(metodo, partes, corpo, usuario);
     return gravou ?? erro(501, 'Simulado: ainda não grava');
   }
 
   if (recurso === 'me') return ok(usuario);
-  if (recurso === 'users' && id === 'emails') return ok([]);
+  const admin = usuario.role.name === 'Administrador';
+  if (recurso === 'users' && id === 'emails')
+    return admin
+      ? ok([...dados.emails].map(([user_id, email]) => ({ user_id, email })))
+      : erro(403, 'Sem permissão.');
 
   if (recurso === 'logs') {
+    if (!admin) return erro(403, 'Sem permissão.');
     if (id) {
       const log = dados.logs.find((l) => String(l.id) === id);
       return log ? ok(log) : erro(404, 'Não encontrado');
     }
-    return ok({ total: dados.logs.length, pagina: 1, limite: 100, logs: dados.logs });
+    const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
+    const pula = Number(url.searchParams.get('skip') ?? 0);
+    const limite = Number(url.searchParams.get('limit') ?? 50);
+    const achados = dados.logs
+      .filter((l) => [l.acao, l.entidade, l.usuario].some((v) => v.toLowerCase().includes(busca)))
+      .sort((a, b) => b.id - a.id);
+    return ok({
+      total: achados.length,
+      pagina: Math.floor(pula / limite) + 1,
+      limite,
+      logs: achados.slice(pula, pula + limite),
+    });
   }
 
   if (recurso === 'inventarios' && sub === 'itens')

@@ -38,7 +38,7 @@ describe('API simulada', () => {
   });
 
   it('escrita não finge que gravou', () => {
-    expect(responder('POST', '/categorias/', {}, 'simulado-admin').status).toBe(501);
+    expect(responder('PUT', '/anexos/1', {}, 'simulado-admin').status).toBe(501);
   });
 
   it('grava bens em memória, com ID de quatro dígitos', () => {
@@ -218,5 +218,59 @@ describe('API simulada', () => {
       expect(como('admin', '/transferencias/', { patrimonio_id: 32, motivo: 'falha simulada' }).status).toBe(500);
       expect(como('admin', '/baixas/4/rejeitar', { motivo_rejeicao: 'falha simulada' }).status).toBe(500);
     });
+  });
+});
+
+describe('cadastros simulados', () => {
+  const como = (quem: string) => (metodo: string, caminho: string, corpo: unknown = null) =>
+    responder(metodo, caminho, corpo, `simulado-${quem}`);
+  const admin = como('admin');
+  type Linha = { id: number; nome: string };
+
+  it.each(['categorias', 'setores'])('%s: cria, altera e exclui o que ninguém usa', (r) => {
+    const novo = admin('POST', `/${r}/`, { nome: 'Novo' });
+    expect(novo).toMatchObject({ status: 200, corpo: { nome: 'Novo', descricao: null } });
+    const { id } = novo.corpo as Linha;
+    expect(admin('POST', `/${r}/`, { nome: 'NOVO' }).status).toBe(400);
+    expect(admin('PUT', `/${r}/${id}`, { nome: 'Outro' }).corpo).toMatchObject({ id, nome: 'Outro' });
+    expect(admin('PUT', `/${r}/${id}`, { nome: 'falha' }).status).toBe(500);
+    expect(como('gestor')('PUT', `/${r}/${id}`, { nome: 'x' }).status).toBe(403);
+    expect(como('gerente')('DELETE', `/${r}/${id}`).status).toBe(204);
+    expect(admin('DELETE', `/${r}/${id}`).status).toBe(404);
+  });
+
+  it('em uso não se exclui', () => {
+    expect(admin('DELETE', '/setores/1').status).toBe(400);
+    expect(admin('DELETE', '/categorias/1').status).toBe(400);
+    expect((admin('GET', '/setores/').corpo as Linha[]).some((s) => s.id === 1)).toBe(true);
+  });
+
+  it('usuário: cria com setor e e-mail, altera, tira o setor e recusa repetido', () => {
+    const dados = { username: 'novata', password: 'segredo', role_name: 'Gestor', setor_id: 2, email: 'novata@exemplo.com' };
+    const novo = admin('POST', '/register', dados);
+    expect(novo).toMatchObject({ status: 200, corpo: { username: 'novata', setor_id: 2, role: { name: 'Gestor' } } });
+    const { id } = novo.corpo as Linha;
+    expect(admin('GET', '/users/emails').corpo).toContainEqual({ user_id: id, email: 'novata@exemplo.com' });
+    expect(como('gerente')('GET', '/users/emails').status).toBe(403);
+    expect(admin('POST', '/register', { ...dados, email: null }).status).toBe(400);
+    expect(admin('PUT', '/users/1', { email: 'novata@exemplo.com' }).status).toBe(400);
+    expect(admin('PUT', '/users/1', { email: 'torto' }).status).toBe(422);
+    expect(admin('PUT', `/users/${id}`, { setor_id: 0, email: null }).corpo).toMatchObject({ setor_id: null });
+    expect(admin('GET', '/users/emails').corpo).not.toContainEqual({ user_id: id, email: 'novata@exemplo.com' });
+    expect(como('gerente')('POST', '/register', dados).status).toBe(403);
+    // A listagem geral não mostra e-mail.
+    expect(JSON.stringify(admin('GET', '/users/').corpo)).not.toContain('email');
+  });
+
+  it('log: só administrador, do mais novo ao mais antigo, em páginas e com busca', () => {
+    type Pagina = { total: number; logs: { id: number; acao: string }[] };
+    const p = admin('GET', '/logs/?skip=10&limit=10').corpo as Pagina;
+    expect(p.total).toBe(30);
+    expect(p.logs.map((l) => l.id)).toEqual([20, 19, 18, 17, 16, 15, 14, 13, 12, 11]);
+    const b = admin('GET', '/logs/?limit=50&busca=baixa').corpo as Pagina;
+    expect(b.logs.length).toBe(b.total);
+    expect(b.total).toBeLessThan(30);
+    expect(b.total).toBeGreaterThan(0);
+    expect(como('gerente')('GET', '/logs/').status).toBe(403);
   });
 });

@@ -8,11 +8,11 @@ const dia = (n: number) => new Date(Date.UTC(2026, 0, 1 + n, 12)).toISOString();
 const carimbo = (n: number) => ({ criado_em: dia(n), atualizado_em: dia(n) });
 
 export const setores = ['Administrativo', 'Laboratório', 'Comercial', 'Oficina'].map(
-  (nome, i) => ({ id: i + 1, nome, descricao: `Setor ${nome}`, ...carimbo(i) }),
+  (nome, i) => ({ id: i + 1, nome, descricao: `Setor ${nome}` as string | null, ...carimbo(i) }),
 );
 
 export const categorias = ['Informática', 'Móveis', 'Instrumentos', 'Veículos'].map(
-  (nome, i) => ({ id: i + 1, nome, descricao: null, ...carimbo(i) }),
+  (nome, i) => ({ id: i + 1, nome, descricao: null as string | null, ...carimbo(i) }),
 );
 
 export const usuarios = [
@@ -25,9 +25,11 @@ export const usuarios = [
   username,
   created_at: dia(i),
   role: { id: i + 1, name: perfil },
-  setor_id: i + 1,
-  setor: { id: i + 1, nome: setores[i].nome },
+  setor_id: (i + 1) as number | null,
 }));
+
+/** E-mail por usuário: numa rota só do administrador, fora da listagem. */
+export const emails = new Map([[1, 'admin@exemplo.com']]);
 
 const MODELOS = [
   'Notebook 14 polegadas',
@@ -161,11 +163,15 @@ export const anexos: AnexoSimulado[] = [1, 2, 3].map((id) => ({
 
 export const logs = Array.from({ length: 30 }, (_, i) => ({
   id: i + 1,
-  acao: ['criar', 'atualizar', 'excluir'][i % 3],
-  entidade: ['patrimonio', 'transferencia', 'baixa'][i % 3],
+  ...[
+    { acao: 'Criação de Patrimônio', entidade: 'patrimonios' },
+    { acao: 'Aprovação de Baixa', entidade: 'baixas' },
+    { acao: 'alteracao_de_email', entidade: 'users' },
+    { acao: 'Conferência de Item de Inventário', entidade: 'itens_inventario' },
+  ][i % 4],
   entidade_id: i + 1,
   usuario_id: (i % 4) + 1,
   usuario: usuarios[i % 4].username,
-  detalhes: { exemplo: true },
+  detalhes: i % 7 ? { exemplo: true, observacoes: 'Texto de exemplo' } : null,
   criado_em: dia(i),
 }));
