@@ -201,6 +201,62 @@ describe('lista de inventários', () => {
   });
 });
 
+describe('cadastros e mudanças de outra pessoa', () => {
+  it('ao entrar e ao Atualizar, busca também os cadastros', async () => {
+    await abrir();
+    const antes = api.listSetores.mock.calls.length;
+    api.listSetores.mockResolvedValue([{ id: 7, nome: 'Almoxarifado' }]);
+    await clicar('Atualizar');
+    expect(api.listSetores.mock.calls.length).toBeGreaterThan(antes);
+    await clicar('Novo inventário');
+    await escolher('Tipo *', 'Por setor');
+    await escolher('Setor *', 'Almoxarifado');
+  });
+
+  it('voltar para a tela traz o setor criado enquanto isso', async () => {
+    await abrir();
+    await clicar('Conferir Sessão 1');
+    api.listSetores.mockResolvedValue([{ id: 1, nome: 'Oficina nova' }]);
+    await clicar('Voltar para Inventários');
+    expect(texto()).toContain('Por setor: Oficina nova');
+  });
+
+  it('sem os cadastros, mostra o erro e deixa tentar de novo', async () => {
+    api.listSetores.mockRejectedValue(recusa('Cadastros fora do ar.'));
+    await abrir();
+    expect(texto()).toContain('Cadastros fora do ar.');
+    api.listSetores.mockResolvedValue([{ id: 1, nome: 'Oficina' }]);
+    await clicar('Tentar novamente');
+    expect(texto()).toContain('Por setor: Oficina');
+  });
+
+  it('abrir uma sessão excluída ou já encerrada atualiza a lista atrás', async () => {
+    await abrir();
+    api.getInventario.mockRejectedValueOnce(recusa('Inventário não encontrado'));
+    api.listInventarios.mockResolvedValue([TRES[0], TRES[2]]);
+    await clicar('Oficina');
+    expect(naJanela()).toContain('Inventário não encontrado');
+    expect(ids()).toEqual(['#3', '#1']);
+    await clicar('Fechar');
+
+    const encerrada = sessao(1, { status: 'cancelado' });
+    api.getInventario.mockResolvedValue({ ...encerrada, itens: [] });
+    api.listInventarios.mockResolvedValue([encerrada]);
+    await clicar('Sessão 1');
+    expect(linhas()[0].textContent).toContain('Cancelado');
+    expect(temBotao('Conferir', janela()!)).toBe(false);
+  });
+
+  it('PDF de uma sessão excluída avisa e atualiza a lista', async () => {
+    await abrir();
+    api.getInventario.mockRejectedValue(recusa('Inventário não encontrado'));
+    api.listInventarios.mockResolvedValue([TRES[0]]);
+    await clicar('Baixar PDF de Oficina');
+    expect(toast.error).toHaveBeenCalledWith('Inventário não encontrado');
+    expect(ids()).toEqual(['#1']);
+  });
+});
+
 describe('criar e editar', () => {
   it('por setor manda só o setor, com quem cria de responsável, e entra na lista', async () => {
     await abrir('Gerente');

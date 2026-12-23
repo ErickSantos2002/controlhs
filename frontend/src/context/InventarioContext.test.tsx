@@ -14,6 +14,18 @@ vi.mock('../services/controlapi', () =>
   ),
 );
 
+// Os cadastros de verdade entram no teste da página.
+vi.mock('./PatrimoniosContext', () => {
+  const parado = {
+    loading: false,
+    atualizando: false,
+    error: null,
+    refreshData: async () => {},
+    atualizar: async () => {},
+  };
+  return { usePatrimonios: () => parado };
+});
+
 import * as controlapi from '../services/controlapi';
 import { InventarioProvider, useInventario } from './InventarioContext';
 

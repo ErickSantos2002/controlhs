@@ -121,6 +121,7 @@ export default function Inventarios() {
       await baixarRelatorio(completo, nomes);
     } catch (err) {
       toast.error(mensagemDeErro(err, 'Não foi possível gerar o PDF. Tente novamente.'));
+      void atualizar();
     } finally {
       gerando.current = false;
     }

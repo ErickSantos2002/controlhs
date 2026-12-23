@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useInventario } from '../context/InventarioContext';
 import { useNomes } from '../hooks/useNomes';
 import { contarItens, mostrarIdDoBem } from '../lib/conferencia';
 import { dataEHora } from '../lib/datas';
@@ -45,7 +46,8 @@ function Janela({
   aoBaixar,
 }: InventarioDetalhesProps & { daLista: Inventario }) {
   const nomes = useNomes();
-  const { id } = daLista;
+  const { atualizar } = useInventario();
+  const { id, status } = daLista;
   const [completo, setCompleto] = useState<InventarioComItens | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
@@ -54,15 +56,21 @@ function Janela({
     let valendo = true;
     setErro(null);
     getInventario(id)
-      .then((dados: InventarioComItens) => valendo && setCompleto(dados))
-      .catch(
-        (err: unknown) =>
-          valendo && setErro(mensagemDeErro(err, 'Não foi possível carregar o inventário.')),
-      );
+      .then((dados: InventarioComItens) => {
+        if (!valendo) return;
+        setCompleto(dados);
+        if (dados.status !== status) void atualizar();
+      })
+      .catch((err: unknown) => {
+        if (!valendo) return;
+        setErro(mensagemDeErro(err, 'Não foi possível carregar o inventário.'));
+        // Outra pessoa pode ter excluído: a lista atrás está velha.
+        void atualizar();
+      });
     return () => {
       valendo = false;
     };
-  }, [id]);
+  }, [id, status, atualizar]);
   useEffect(() => carregar(), [carregar]);
 
   // O que acabou de vir da API vale mais que a linha da lista.
