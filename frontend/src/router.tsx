@@ -1,7 +1,11 @@
-import React, { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Carregando } from './components/Carregando';
+import { AppLayout } from './components/layout/AppLayout';
+import { TelaAntiga } from './components/layout/TelaAntiga';
+import ProtectedRoute from './components/ProtectedRoute';
+import { useAuth } from './hooks/useAuth';
 
-// Lazy loading de páginas para melhor performance
 const Login = lazy(() => import('./pages/Login'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -10,128 +14,54 @@ const Transferencias = lazy(() => import('./pages/Transferencias'));
 const Baixas = lazy(() => import('./pages/Baixas'));
 const Inventarios = lazy(() => import('./pages/Inventarios'));
 const InventarioConferencia = lazy(() => import('./pages/InventarioConferencia'));
-const NotFound = lazy(() => import('./pages/NotFound'));
-const Logs = lazy(() => import('./pages/Logs'));
 const CadastrosBasicos = lazy(() => import('./pages/CadastrosBasicos'));
+const Logs = lazy(() => import('./pages/Logs'));
 const Bloqueio = lazy(() => import('./pages/Bloqueio'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
-import ProtectedRoute from './components/ProtectedRoute';
-import { useAuth } from './hooks/useAuth';
+// Fora da moldura das telas antigas: "Acesso negado" já é do visual novo.
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return user?.role === 'Administrador' ? <>{children}</> : <Bloqueio />;
+}
 
-// Loading Fallback Component
-const PageLoader: React.FC = () => (
-  <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-gray-100 to-gray-200 dark:from-[#0f0f0f] dark:to-[#1a1a1a]">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
-      <p className="mt-4 text-gray-600 dark:text-gray-300">Carregando...</p>
-    </div>
-  </div>
-);
+/** Tela ainda não migrada. A `key` evita herdar a rolagem da tela anterior. */
+const antiga = (chave: string, tela: ReactNode) => <TelaAntiga key={chave}>{tela}</TelaAntiga>;
 
-const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const { user, loading } = useAuth();
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<Carregando telaInteira />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        {/* Volta do login com Microsoft: troca o ticket e vai para o dashboard. */}
+        <Route path="/auth/callback" element={<AuthCallback />} />
 
-  if (loading)
-    return <div className="p-6 text-gray-500">Verificando permissões...</div>;
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/dashboard" element={antiga('dashboard', <Dashboard />)} />
+          <Route path="/patrimonios" element={antiga('patrimonios', <Patrimonios />)} />
+          <Route path="/transferencias" element={antiga('transferencias', <Transferencias />)} />
+          <Route path="/baixas" element={antiga('baixas', <Baixas />)} />
+          <Route path="/inventarios" element={antiga('inventarios', <Inventarios />)} />
+          <Route
+            path="/inventarios/:id/conferencia"
+            element={antiga('conferencia', <InventarioConferencia />)}
+          />
+          <Route path="/cadastros" element={antiga('cadastros', <CadastrosBasicos />)} />
+          <Route
+            path="/logs"
+            element={<RequireAdmin>{antiga('logs', <Logs />)}</RequireAdmin>}
+          />
+        </Route>
 
-  if (!user || user.role !== 'Administrador') {
-    return (
-      <div className="p-6 text-red-600 text-center font-semibold">
-        Acesso negado. Esta página é restrita a administradores.
-      </div>
-    );
-  }
-
-  return <>{children}</>;
-};
-
-const AppRoutes: React.FC = () => (
-  <Suspense fallback={<PageLoader />}>
-    <Routes>
-    <Route path="/login" element={<Login />} />
-    {/* Volta do login com Microsoft: troca o ticket e vai para o dashboard. */}
-    <Route path="/auth/callback" element={<AuthCallback />} />
-
-    <Route
-      path="/dashboard"
-      element={
-        <ProtectedRoute>
-          <Dashboard />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/patrimonios"
-      element={
-        <ProtectedRoute>
-          <Patrimonios />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/transferencias"
-      element={
-        <ProtectedRoute>
-          <Transferencias />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/baixas"
-      element={
-        <ProtectedRoute>
-          <Baixas />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/inventarios"
-      element={
-        <ProtectedRoute>
-          <Inventarios />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/inventarios/:id/conferencia"
-      element={
-        <ProtectedRoute>
-          <InventarioConferencia />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/cadastros"
-      element={
-        <ProtectedRoute>
-          <CadastrosBasicos />
-        </ProtectedRoute>
-      }
-    />
-
-    <Route
-      path="/logs"
-      element={
-        <ProtectedRoute>
-          <RequireAdmin>
-            <Logs />
-          </RequireAdmin>
-        </ProtectedRoute>
-      }
-    />
-
-    <Route path="/" element={<Navigate to="/dashboard" />} />
-    <Route path="*" element={<NotFound />} />
-    </Routes>
-  </Suspense>
-);
-
-export default AppRoutes;
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
+  );
+}

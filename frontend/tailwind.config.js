@@ -105,15 +105,6 @@ module.exports = {
         xl: "var(--radius-xl)",
         "2xl": "var(--radius-2xl)",
       },
-      // Só da tela "Acesso negado"; sai quando ela for refeita.
-      keyframes: {
-        blinkLight: { "0%, 100%": { color: "#000000" }, "50%": { color: "#dc2626" } },
-        blinkDark: { "0%, 100%": { color: "#ffffff" }, "50%": { color: "#dc2626" } },
-      },
-      animation: {
-        blinkLight: "blinkLight 1s infinite",
-        blinkDark: "blinkDark 1s infinite",
-      },
     },
   },
   plugins: [],

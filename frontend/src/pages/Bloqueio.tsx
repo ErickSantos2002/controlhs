@@ -1,27 +1,21 @@
-import React from 'react';
 import { Helmet } from 'react-helmet';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '../components/ui';
 
-const Bloqueio: React.FC = () => {
+export default function Bloqueio() {
+  const navigate = useNavigate();
   return (
-    <div className="p-6 h-full bg-gray-50 dark:bg-[#0f172a] flex flex-col items-center justify-center text-center transition-colors">
+    <div className="flex min-h-full flex-col items-center justify-center gap-4 text-center">
       <Helmet>
-        <title>Acesso negado | DataCoreHS</title>
+        <title>Acesso negado | ControlHS</title>
       </Helmet>
-
-      <h1
-        className="
-        text-4xl font-bold mb-4 
-        animate-blinkLight dark:animate-blinkDark
-      "
-      >
-        Acesso negado
-      </h1>
-
-      <p className="text-lg text-gray-700 dark:text-gray-300 max-w-md">
+      <h1 className="text-xl font-semibold text-conteudo-heading">Acesso negado</h1>
+      <p className="max-w-xs text-conteudo-muted">
         Você não tem permissão para acessar esta página.
       </p>
+      <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+        Ir para o início
+      </Button>
     </div>
   );
-};
-
-export default Bloqueio;
+}

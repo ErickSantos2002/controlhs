@@ -10,7 +10,20 @@ import { join } from 'node:path';
  *
  * Fora da lista de propósito: o kit em `components/ui`, que é cópia do HelpHS.
  */
-const MIGRADOS: string[] = ['components/ui/Avisos.tsx'];
+const MIGRADOS: string[] = [
+  'App.tsx',
+  'router.tsx',
+  'components/Carregando.tsx',
+  'components/CentralButton.tsx',
+  'components/ErrorBoundary.tsx',
+  'components/ProtectedRoute.tsx',
+  'components/layout/AppLayout.tsx',
+  'components/layout/Sidebar.tsx',
+  'components/layout/Topbar.tsx',
+  'components/ui/Avisos.tsx',
+  'pages/Bloqueio.tsx',
+  'pages/NotFound.tsx',
+];
 
 const PROIBIDOS: [nome: string, padrao: RegExp, exemplo: string][] = [
   ['hexadecimal', /#[0-9a-fA-F]{6}\b|\[#[0-9a-fA-F]{3,8}\]/, 'bg-[#1e1e1e]'],

@@ -2,7 +2,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { readFileSync } from "node:fs";
 import { pluginSimulado } from "./simulado/servidor";
+
+const { version } = JSON.parse(
+  readFileSync(path.resolve(__dirname, "package.json"), "utf-8"),
+);
 
 export default defineConfig(({ mode }) => {
   // `npm run dev:simulado`: API de mentira, sem caminho nenhum até a produção.
@@ -10,9 +15,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), ...(simulado ? [pluginSimulado()] : [])],
-    define: simulado
-      ? { "import.meta.env.VITE_API_URL": JSON.stringify("/simulado") }
-      : {},
+    define: {
+      __VERSAO_APP__: JSON.stringify(version),
+      ...(simulado
+        ? { "import.meta.env.VITE_API_URL": JSON.stringify("/simulado") }
+        : {}),
+    },
     root: ".", // garante que a raiz é o diretório atual (opcional, só para evitar erros)
     server: {
       port: 5173,
