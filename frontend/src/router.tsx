@@ -10,6 +10,7 @@ const Login = lazy(() => import('./pages/Login'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Patrimonios = lazy(() => import('./pages/Patrimonios'));
+const PatrimonioPagina = lazy(() => import('./pages/PatrimonioPagina'));
 const Transferencias = lazy(() => import('./pages/Transferencias'));
 const Baixas = lazy(() => import('./pages/Baixas'));
 const Inventarios = lazy(() => import('./pages/Inventarios'));
@@ -45,6 +46,7 @@ export default function AppRoutes() {
         >
           <Route path="/dashboard" element={antiga('dashboard', <Dashboard />)} />
           <Route path="/patrimonios" element={antiga('patrimonios', <Patrimonios />)} />
+          <Route path="/patrimonios/:id" element={<PatrimonioPagina />} />
           <Route path="/transferencias" element={antiga('transferencias', <Transferencias />)} />
           <Route path="/baixas" element={antiga('baixas', <Baixas />)} />
           <Route path="/inventarios" element={antiga('inventarios', <Inventarios />)} />

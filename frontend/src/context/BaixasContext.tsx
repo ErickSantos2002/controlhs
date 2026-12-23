@@ -161,15 +161,7 @@ export const BaixasProvider: React.FC<{
   // CÁLCULO DE STATUS
   // ========================================
 
-  const getBaixaStatus = useCallback((baixa: Baixa): BaixaStatus => {
-    if (baixa.rejeitado_por || baixa.data_rejeicao) {
-      return 'rejeitada';
-    }
-    if (baixa.aprovado_por || baixa.data_aprovacao) {
-      return 'aprovada';
-    }
-    return 'pendente';
-  }, []);
+  const getBaixaStatus = calcularStatusBaixa;
 
   // ========================================
   // VERIFICAÇÕES DE PERMISSÃO

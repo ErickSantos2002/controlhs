@@ -10,6 +10,7 @@ vi.mock('./pages/Login', () => ({ default: () => <p>tela de login</p> }));
 vi.mock('./pages/AuthCallback', () => ({ default: () => <p>volta da Microsoft</p> }));
 vi.mock('./pages/Dashboard', () => ({ default: () => <p>pagina</p> }));
 vi.mock('./pages/Patrimonios', () => ({ default: () => <p>pagina</p> }));
+vi.mock('./pages/PatrimonioPagina', () => ({ default: () => <p>pagina</p> }));
 vi.mock('./pages/Transferencias', () => ({ default: () => <p>pagina</p> }));
 vi.mock('./pages/Baixas', () => ({ default: () => <p>pagina</p> }));
 vi.mock('./pages/Inventarios', () => ({ default: () => <p>pagina</p> }));
@@ -85,8 +86,11 @@ describe('rotas', () => {
     expect(moldura?.textContent).toContain('pagina');
   });
 
-  it('a conferência já é do visual novo, fora da moldura', async () => {
-    const caixa = await abrir('/inventarios/1/conferencia', 'Administrador');
+  it.each([
+    '/inventarios/1/conferencia',
+    '/patrimonios/1',
+  ])('%s já é do visual novo, fora da moldura', async (endereco) => {
+    const caixa = await abrir(endereco, 'Administrador');
     expect(caixa.querySelector('main')!.textContent).toContain('pagina');
     expect(caixa.querySelector('[data-tela-antiga]')).toBeNull();
   });

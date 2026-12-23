@@ -26,6 +26,7 @@ const MIGRADOS: string[] = [
   'components/SeloDeStatus.tsx',
   'components/inventarios/ItemDaConferencia.tsx',
   'components/patrimonios/ExcluirPatrimonio.tsx',
+  'components/patrimonios/HistoricoDoBem.tsx',
   'components/layout/AppLayout.tsx',
   'components/layout/Sidebar.tsx',
   'components/layout/Topbar.tsx',
@@ -36,6 +37,7 @@ const MIGRADOS: string[] = [
   'pages/InventarioConferencia.tsx',
   'pages/Login.tsx',
   'pages/NotFound.tsx',
+  'pages/PatrimonioPagina.tsx',
 ];
 
 const PROIBIDOS: [nome: string, padrao: RegExp, exemplo: string][] = [

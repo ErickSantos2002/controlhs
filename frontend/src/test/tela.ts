@@ -5,15 +5,16 @@ import { assentar } from './montar';
 
 export const texto = () => document.body.textContent ?? '';
 
+/** Botão, ou link com cara de botão, pelo nome acessível. */
 export function botao(nome: string, dentro: ParentNode = document): HTMLButtonElement {
-  const achado = [...dentro.querySelectorAll('button')].find(
+  const achado = [...dentro.querySelectorAll<HTMLButtonElement>('button, a')].find(
     (b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === nome,
   );
   if (!achado) throw new Error(`Sem botão "${nome}" em: ${texto()}`);
   return achado;
 }
 export const temBotao = (nome: string, dentro: ParentNode = document) =>
-  [...dentro.querySelectorAll('button')].some(
+  [...dentro.querySelectorAll<HTMLButtonElement>('button, a')].some(
     (b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === nome,
   );
 
