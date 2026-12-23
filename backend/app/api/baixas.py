@@ -8,7 +8,7 @@ from app.models.baixa import Baixa
 from app.models.patrimonio import Patrimonio
 from app.schemas.baixa import BaixaCreate, BaixaUpdate, BaixaOut, BaixaAprovar, BaixaRejeitar
 from app.utils.logs import registrar_log
-from app.core.security import get_current_user
+from app.core.security import exigir_perfil, get_current_user
 from app.models.user import User
 
 router = APIRouter(prefix="/baixas", tags=["Baixas"], dependencies=[Depends(get_current_user)])
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/baixas", tags=["Baixas"], dependencies=[Depends(get_
 def create_baixa(
     baixa_in: BaixaCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """
     Cria uma solicitação de baixa de patrimônio.
@@ -79,7 +79,7 @@ def update_baixa(
     baixa_id: int,
     baixa_in: BaixaUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     baixa = db.query(Baixa).filter(Baixa.id == baixa_id).first()
     if not baixa:
@@ -109,7 +109,7 @@ def update_baixa(
 def delete_baixa(
     baixa_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     baixa = db.query(Baixa).filter(Baixa.id == baixa_id).first()
     if not baixa:

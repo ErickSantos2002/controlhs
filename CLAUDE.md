@@ -86,7 +86,8 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
   Criar e alterar outro usuário: só Administrador.
 - Perfis: Administrador (tudo, usuários, aprova baixa), Gestor (cadastra, aprova
   transferência), Colaborador (vê e pede transferência). No front, `/logs` só para
-  administrador (`RequireAdmin`); quem protege de fato é a API.
+  administrador (`RequireAdmin`); quem protege de fato é a API. Quem grava o quê está na tabela
+  de `backend/tests/test_permissoes_de_gravacao.py`: mudou o perfil na tela, muda lá e na rota.
 - **Microsoft (Entra ID):** no ar desde 21/12/2026, copiado do ChamadosHS
   (`~/github/ChamadosHS/docs/superpowers/specs/2026-12-14-login-microsoft-design.md`), sem
   `/api/v1`: `/auth/sso/status`, `/auth/microsoft`, `/auth/microsoft/callback`,

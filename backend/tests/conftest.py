@@ -30,6 +30,10 @@ from app.models.user import User  # noqa: E402
 from app.utils.db import Base, get_db  # noqa: E402
 
 
+# Cifrar é lento de propósito: uma vez basta para todos os testes.
+SENHA = hash_password("x")
+
+
 @pytest.fixture
 def cliente():
     with TestClient(app) as c:
@@ -68,9 +72,9 @@ def db():
     sessao.commit()
     papel = {r.name: r.id for r in sessao.query(Role).all()}
     sessao.add_all([
-        User(id=1, username="admin", password_hash=hash_password("x"), role_id=papel["Administrador"]),
-        User(id=2, username="fulano", password_hash=hash_password("x"), role_id=papel["Usuário"]),
-        User(id=3, username="ciclano", password_hash=hash_password("x"), role_id=papel["Usuário"],
+        User(id=1, username="admin", password_hash=SENHA, role_id=papel["Administrador"]),
+        User(id=2, username="fulano", password_hash=SENHA, role_id=papel["Usuário"]),
+        User(id=3, username="ciclano", password_hash=SENHA, role_id=papel["Usuário"],
              email="ciclano@empresa.com"),
     ])
     sessao.commit()

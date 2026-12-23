@@ -6,7 +6,7 @@ from app.utils.db import get_db
 from app.models.patrimonio import Patrimonio
 from app.schemas.patrimonio import PatrimonioCreate, PatrimonioUpdate, PatrimonioOut
 from app.utils.logs import registrar_log
-from app.core.security import get_current_user
+from app.core.security import exigir_perfil, get_current_user
 from app.models.user import User
 
 router = APIRouter(prefix="/patrimonios", tags=["Patrimônios"], dependencies=[Depends(get_current_user)])
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/patrimonios", tags=["Patrimônios"], dependencies=[D
 def create_patrimonio(
     patrimonio_in: PatrimonioCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gestor"))
 ):
     patrimonio = Patrimonio(**patrimonio_in.model_dump())
     db.add(patrimonio)
@@ -57,7 +57,7 @@ def update_patrimonio(
     patrimonio_id: int,
     patrimonio_in: PatrimonioUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente", "Gestor"))
 ):
     patrimonio = db.query(Patrimonio).filter(Patrimonio.id == patrimonio_id).first()
     if not patrimonio:
@@ -87,7 +87,7 @@ def update_patrimonio(
 def delete_patrimonio(
     patrimonio_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     patrimonio = db.query(Patrimonio).filter(Patrimonio.id == patrimonio_id).first()
     if not patrimonio:

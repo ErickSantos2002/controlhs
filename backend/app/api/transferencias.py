@@ -14,7 +14,7 @@ from app.schemas.transferencia import (
     TransferenciaRejeitar
 )
 from app.utils.logs import registrar_log
-from app.core.security import get_current_user
+from app.core.security import exigir_perfil, get_current_user
 from app.models.user import User
 
 router = APIRouter(prefix="/transferencias", tags=["Transferências"], dependencies=[Depends(get_current_user)])
@@ -362,7 +362,7 @@ def update_transferencia(
     transferencia_id: int,
     transfer_in: TransferenciaUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     """
     Atualiza campos de uma transferência.
@@ -404,7 +404,7 @@ def update_transferencia(
 def delete_transferencia(
     transferencia_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     """
     Exclui uma transferência.

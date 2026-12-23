@@ -15,7 +15,7 @@ from app.schemas.inventario import (
     InventarioFinalizar, InventarioStats
 )
 from app.utils.logs import registrar_log
-from app.core.security import get_current_user
+from app.core.security import exigir_perfil, get_current_user
 from app.models.user import User
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/inventarios", tags=["Inventários"], dependencies=[D
 def criar_inventario(
     inventario_in: InventarioCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """
     Cria uma nova sessão de inventário.
@@ -158,7 +158,7 @@ def atualizar_inventario(
     inventario_id: int,
     inventario_in: InventarioUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """Atualiza informações de uma sessão de inventário."""
     inventario = db.query(Inventario).filter(Inventario.id == inventario_id).first()
@@ -195,7 +195,7 @@ def atualizar_inventario(
 def excluir_inventario(
     inventario_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador"))
 ):
     """Remove uma sessão de inventário e todos os seus itens."""
     inventario = db.query(Inventario).filter(Inventario.id == inventario_id).first()
@@ -245,7 +245,7 @@ def adicionar_item_inventario(
     inventario_id: int,
     item_in: ItemInventarioCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """Adiciona um único patrimônio à sessão de inventário."""
     # Verificar se inventário existe e está em andamento
@@ -299,7 +299,7 @@ def adicionar_itens_bulk(
     inventario_id: int,
     items_in: ItemInventarioBulkCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """
     Adiciona múltiplos patrimônios de uma vez ao inventário.
@@ -371,7 +371,7 @@ def atualizar_item_inventario(
     item_id: int,
     item_in: ItemInventarioUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """
     Atualiza um item do inventário (usado para marcar como conferido).
@@ -424,7 +424,7 @@ def remover_item_inventario(
     inventario_id: int,
     item_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """Remove um item do inventário."""
     # Verificar se item existe no inventário
@@ -466,7 +466,7 @@ def finalizar_inventario(
     inventario_id: int,
     finalizacao: InventarioFinalizar,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """
     Finaliza uma sessão de inventário.
@@ -506,7 +506,7 @@ def finalizar_inventario(
 def cancelar_inventario(
     inventario_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(exigir_perfil("Administrador", "Gerente"))
 ):
     """Cancela uma sessão de inventário."""
     inventario = db.query(Inventario).filter(Inventario.id == inventario_id).first()
