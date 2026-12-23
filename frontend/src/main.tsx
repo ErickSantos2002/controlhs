@@ -11,7 +11,6 @@ import { TransferenciasProvider } from './context/TransferenciasContext';
 import { PatrimoniosProvider } from './context/PatrimoniosContext';
 import { BaixasProvider } from './context/BaixasContext';
 import { InventarioProvider } from './context/InventarioContext';
-import { LogsProvider } from './context/LogsContext';
 import './styles/index.css'; // Importa o Tailwind e estilos globais
 
 // Contexts de dados. Cada um carrega só quando há token, e de novo quando ele
@@ -23,9 +22,7 @@ function ProvedoresDeDados({ children }: { children: ReactNode }) {
     <PatrimoniosProvider>
       <TransferenciasProvider>
         <BaixasProvider>
-          <InventarioProvider>
-            <LogsProvider>{children}</LogsProvider>
-          </InventarioProvider>
+          <InventarioProvider>{children}</InventarioProvider>
         </BaixasProvider>
       </TransferenciasProvider>
     </PatrimoniosProvider>

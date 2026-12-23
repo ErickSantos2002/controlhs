@@ -2,7 +2,6 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Carregando } from './components/Carregando';
 import { AppLayout } from './components/layout/AppLayout';
-import { TelaAntiga } from './components/layout/TelaAntiga';
 import ProtectedRoute from './components/ProtectedRoute';
 import { useAuth } from './hooks/useAuth';
 
@@ -20,14 +19,10 @@ const Logs = lazy(() => import('./pages/Logs'));
 const Bloqueio = lazy(() => import('./pages/Bloqueio'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
-// Fora da moldura das telas antigas: "Acesso negado" já é do visual novo.
 function RequireAdmin({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   return user?.role === 'Administrador' ? <>{children}</> : <Bloqueio />;
 }
-
-/** Tela ainda não migrada. A `key` evita herdar a rolagem da tela anterior. */
-const antiga = (chave: string, tela: ReactNode) => <TelaAntiga key={chave}>{tela}</TelaAntiga>;
 
 export default function AppRoutes() {
   return (
@@ -54,7 +49,11 @@ export default function AppRoutes() {
           <Route path="/cadastros" element={<CadastrosBasicos />} />
           <Route
             path="/logs"
-            element={<RequireAdmin>{antiga('logs', <Logs />)}</RequireAdmin>}
+            element={
+              <RequireAdmin>
+                <Logs />
+              </RequireAdmin>
+            }
           />
         </Route>
 

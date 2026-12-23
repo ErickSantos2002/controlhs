@@ -3,6 +3,7 @@ import type { TransferenciaAprovar, TransferenciaRejeitar } from '../types/trans
 import type { Patrimonio, PatrimonioCreate, PatrimonioUpdate } from '../types/patrimonios.types';
 import type { Anexo } from '../types/anexos.types';
 import type { UsuarioCreate } from '../types/cadastros.types';
+import type { Log } from '../types/logs.types';
 
 const baseURL =
   import.meta.env.VITE_API_URL ||
@@ -573,21 +574,12 @@ export async function downloadAnexo(id: number, nomeOriginal?: string) {
 // 📜 LOGS
 // ========================================
 
-/**
- * Lista logs com suporte a filtros e paginação
- * @param params - Parâmetros de filtros e paginação
- * @returns Lista de logs
- */
-export async function listLogs(params?: {
-  skip?: number;
-  limit?: number;
-  entidade?: string;
-  acao?: string;
-  usuario?: string;
-  dataInicio?: string;
-  dataFim?: string;
+/** Uma página do log, do mais novo ao mais antigo. Só administrador. */
+export async function listLogs(params: {
+  skip: number;
+  limit: number;
   busca?: string;
-}) {
+}): Promise<{ total: number; logs: Log[] }> {
   const { data } = await api.get('/logs/', { params });
   return data;
 }

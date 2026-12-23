@@ -59,6 +59,7 @@ const MIGRADOS: string[] = [
   'pages/InventarioConferencia.tsx',
   'pages/Inventarios.tsx',
   'pages/Login.tsx',
+  'pages/Logs.tsx',
   'pages/NotFound.tsx',
   'pages/PatrimonioPagina.tsx',
   'pages/Patrimonios.tsx',
