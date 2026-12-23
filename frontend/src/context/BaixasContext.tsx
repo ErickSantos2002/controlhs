@@ -7,7 +7,6 @@ import {
   aprovarBaixa as apiAprovarBaixa,
   rejeitarBaixa as apiRejeitarBaixa,
 } from '../services/controlapi';
-import { registrarNoLog } from '../lib/registro';
 import type { Baixa, BaixaCreate, BaixasContextData } from '../types/baixas.types';
 
 // ========================================
@@ -52,12 +51,6 @@ export const BaixasProvider: React.FC<{
     async (data: BaixaCreate): Promise<void> => {
       const nova: Baixa = await apiCreateBaixa(data);
       aplicar((lista) => [...lista, nova]);
-      await registrarNoLog({
-        acao: 'criar_baixa',
-        entidade: 'baixa',
-        entidade_id: nova.id,
-        detalhes: { patrimonio_id: data.patrimonio_id, tipo: data.tipo, motivo: data.motivo },
-      });
     },
     [aplicar],
   );
@@ -73,12 +66,6 @@ export const BaixasProvider: React.FC<{
       trocar(aprovada);
       // A própria API marca o bem como baixado; aqui só se busca de novo.
       await recarregarBens();
-      await registrarNoLog({
-        acao: 'aprovar_baixa',
-        entidade: 'baixa',
-        entidade_id: id,
-        detalhes: { patrimonio_id: aprovada.patrimonio_id, observacoes },
-      });
     },
     [trocar, recarregarBens],
   );
@@ -87,12 +74,6 @@ export const BaixasProvider: React.FC<{
     async (id: number, motivo: string): Promise<void> => {
       const rejeitada: Baixa = await apiRejeitarBaixa(id, { motivo_rejeicao: motivo });
       trocar(rejeitada);
-      await registrarNoLog({
-        acao: 'rejeitar_baixa',
-        entidade: 'baixa',
-        entidade_id: id,
-        detalhes: { patrimonio_id: rejeitada.patrimonio_id, motivo_rejeicao: motivo },
-      });
     },
     [trocar],
   );

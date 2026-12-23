@@ -20,6 +20,7 @@ import type {
   Categoria,
   Setor,
   Usuario,
+  Cadastros,
   PatrimoniosContextData,
 } from '../types/patrimonios.types';
 
@@ -68,6 +69,11 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
   const aplicarBens = useCallback(
     (mudar: (bens: Patrimonio[]) => Patrimonio[]) =>
       aplicar((d) => ({ ...d, patrimonios: mudar(d.patrimonios) })),
+    [aplicar],
+  );
+
+  const aplicarCadastros = useCallback(
+    (mudar: (cadastros: Cadastros) => Cadastros) => aplicar((d) => ({ ...d, ...mudar(d) })),
     [aplicar],
   );
 
@@ -122,6 +128,7 @@ export const PatrimoniosProvider: React.FC<{ children: React.ReactNode }> = ({
     createPatrimonio,
     updatePatrimonio,
     deletePatrimonio,
+    aplicarCadastros,
     refreshData: recarregar,
     atualizar,
   };

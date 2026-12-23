@@ -18,6 +18,7 @@ vi.mock('../services/controlapi', () => ({
   trocarTicketSso: vi.fn(),
   getMe: vi.fn(),
   login: vi.fn(),
+  listPatrimonios: vi.fn(),
   listCategorias: vi.fn(),
   listSetores: vi.fn(),
   listUsuarios: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock('../assets/logo.png', () => ({ default: 'logo.png' }));
 import * as controlapi from '../services/controlapi';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
-import { CadastrosProvider } from '../context/CadastrosContext';
+import { PatrimoniosProvider } from '../context/PatrimoniosContext';
 import AuthCallback from './AuthCallback';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,14 +47,14 @@ async function abrirCallback(ticket: string | null) {
     raiz.render(
       <ThemeProvider>
         <AuthProvider>
-          <CadastrosProvider>
+          <PatrimoniosProvider>
             <MemoryRouter initialEntries={['/auth/callback']}>
               <Routes>
                 <Route path="/auth/callback" element={<AuthCallback />} />
                 <Route path="/dashboard" element={<p>painel</p>} />
               </Routes>
             </MemoryRouter>
-          </CadastrosProvider>
+          </PatrimoniosProvider>
         </AuthProvider>
       </ThemeProvider>,
     );
@@ -70,6 +71,7 @@ beforeEach(() => {
   sessionStorage.clear();
   api.trocarTicketSso.mockResolvedValue({ access_token: 'tok' });
   api.getMe.mockResolvedValue({ id: 3, username: 'ciclano', role: { name: 'Usuário' }, setor_id: null });
+  api.listPatrimonios.mockResolvedValue([]);
   api.listCategorias.mockResolvedValue([]);
   api.listSetores.mockResolvedValue([]);
   api.listUsuarios.mockResolvedValue([]);
@@ -131,16 +133,16 @@ describe('AuthCallback', () => {
 });
 
 describe('contexts de dados e o login', () => {
-  async function montarCadastros() {
+  async function montarDados() {
     caixa = document.createElement('div');
     document.body.appendChild(caixa);
     raiz = createRoot(caixa);
     await act(async () => {
       raiz.render(
         <AuthProvider>
-          <CadastrosProvider>
+          <PatrimoniosProvider>
             <p>ok</p>
-          </CadastrosProvider>
+          </PatrimoniosProvider>
         </AuthProvider>,
       );
     });
@@ -150,7 +152,7 @@ describe('contexts de dados e o login', () => {
   }
 
   it('sem token, não chamam a API (o 401 mandaria para o login)', async () => {
-    await montarCadastros();
+    await montarDados();
 
     expect(api.listCategorias).not.toHaveBeenCalled();
   });
@@ -161,7 +163,7 @@ describe('contexts de dados e o login', () => {
     localStorage.setItem('username', 'admin');
     localStorage.setItem('role', 'Administrador');
 
-    await montarCadastros();
+    await montarDados();
 
     expect(api.listCategorias).toHaveBeenCalledTimes(1);
   });

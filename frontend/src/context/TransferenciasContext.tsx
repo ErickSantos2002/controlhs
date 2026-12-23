@@ -10,7 +10,6 @@ import {
   efetivarTransferencia as apiEfetivarTransferencia,
 } from '../services/controlapi';
 import { Recusa } from '../lib/erros';
-import { registrarNoLog } from '../lib/registro';
 import type {
   Transferencia,
   TransferenciaCreate,
@@ -118,12 +117,6 @@ export const TransferenciasProvider: React.FC<{
     async (data: TransferenciaCreate): Promise<void> => {
       const nova: Transferencia = await apiCreateTransferencia(data);
       aplicar((lista) => [...lista, nova]);
-      await registrarNoLog({
-        acao: 'criar_transferencia',
-        entidade: 'transferencia',
-        entidade_id: nova.id,
-        detalhes: { patrimonio_id: data.patrimonio_id, motivo: data.motivo },
-      });
     },
     [aplicar],
   );
@@ -132,12 +125,6 @@ export const TransferenciasProvider: React.FC<{
     async (id: number): Promise<void> => {
       await apiDeleteTransferencia(id);
       aplicar((lista) => lista.filter((t) => t.id !== id));
-      await registrarNoLog({
-        acao: 'excluir_transferencia',
-        entidade: 'transferencia',
-        entidade_id: id,
-        detalhes: {},
-      });
     },
     [aplicar],
   );

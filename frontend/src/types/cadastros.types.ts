@@ -67,7 +67,7 @@ export interface SetorUpdate {
 export interface Usuario {
   id: number;
   username: string;
-  setor_id?: number;
+  setor_id?: number | null;
   role?: {
     id: number;
     name: string;
@@ -95,7 +95,8 @@ export interface UsuarioUpdate {
   username?: string;
   password?: string;
   role_name?: string;
-  setor_id?: number;
+  /** Vazio tira o setor. */
+  setor_id?: number | null;
   /** Omitido não mexe; null ou vazio apaga (só administrador). */
   email?: string | null;
 }

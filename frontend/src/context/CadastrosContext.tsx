@@ -234,12 +234,7 @@ export const CadastrosProvider: React.FC<{ children: React.ReactNode }> = ({
       setError(null);
 
       // Usa a função register do controlapi
-      const novoUsuario = await apiCreateUsuario(
-        data.username,
-        data.password,
-        data.role_name,
-        data.email,
-      );
+      const novoUsuario = await apiCreateUsuario({ ...data, setor_id: undefined });
 
       // Se houver setor_id, atualiza o usuário
       if (data.setor_id) {

@@ -2,7 +2,7 @@ import axios from 'axios';
 import type { TransferenciaAprovar, TransferenciaRejeitar } from '../types/transferencias.types';
 import type { Patrimonio, PatrimonioCreate, PatrimonioUpdate } from '../types/patrimonios.types';
 import type { Anexo } from '../types/anexos.types';
-import type { LogCreate, FiltrosLog } from '../types/logs.types';
+import type { UsuarioCreate } from '../types/cadastros.types';
 
 const baseURL =
   import.meta.env.VITE_API_URL ||
@@ -63,18 +63,8 @@ export async function login(username: string, password: string) {
   return data;
 }
 
-export async function register(
-  username: string,
-  password: string,
-  role_name?: string,
-  email?: string | null,
-) {
-  const { data } = await api.post('/register', {
-    username,
-    password,
-    role_name,
-    email: email || null,
-  });
+export async function register(dados: UsuarioCreate) {
+  const { data } = await api.post('/register', dados);
   return data;
 }
 
@@ -617,40 +607,6 @@ export async function listLogs(params?: {
   busca?: string;
 }) {
   const { data } = await api.get('/logs/', { params });
-  return data;
-}
-
-/**
- * Busca um log específico por ID
- * @param id - ID do log
- * @returns Detalhes do log
- */
-export async function getLog(id: number) {
-  const { data } = await api.get(`/logs/${id}`);
-  return data;
-}
-
-/**
- * Cria um novo registro de log
- * @param payload - Dados do log
- * @returns Log criado
- */
-export async function createLog(payload: LogCreate) {
-  const { data } = await api.post('/logs/', payload);
-  return data;
-}
-
-/**
- * Exporta logs em formato específico
- * @param format - Formato de exportação (csv, json, pdf)
- * @param filtros - Filtros a aplicar na exportação
- * @returns Dados exportados
- */
-export async function exportLogs(format: 'csv' | 'json' | 'pdf', filtros?: FiltrosLog) {
-  const { data } = await api.get('/logs/export', {
-    params: { format, ...filtros },
-    responseType: format === 'csv' || format === 'pdf' ? 'blob' : 'json',
-  });
   return data;
 }
 

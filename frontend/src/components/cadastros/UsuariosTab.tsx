@@ -379,7 +379,7 @@ const UsuariosTab: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <Building className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {getSetorNome(usuario.setor_id)}
+                        {getSetorNome(usuario.setor_id ?? undefined)}
                       </span>
                     </div>
                   </td>

@@ -20,7 +20,6 @@ vi.mock('../services/controlapi', () =>
       'rejeitarTransferencia',
       'efetivarTransferencia',
       'listBaixas',
-      'createLog',
     ].map((n) => [n, vi.fn()]),
   ),
 );

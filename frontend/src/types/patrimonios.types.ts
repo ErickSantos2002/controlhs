@@ -1,3 +1,5 @@
+import type { Categoria, Setor, Usuario } from './cadastros.types';
+
 /**
  * Tipos TypeScript para o módulo de Patrimônios
  * Sistema ControlHS
@@ -65,40 +67,13 @@ export interface PatrimonioUpdate {
 // INTERFACES DE APOIO
 // ========================================
 
-/**
- * Interface da Categoria
- */
-export interface Categoria {
-  id: number;
-  nome: string;
-  descricao?: string;
-  criado_em?: string;
-  atualizado_em?: string;
-}
+export type { Categoria, Setor, Usuario };
 
-/**
- * Interface do Setor
- */
-export interface Setor {
-  id: number;
-  nome: string;
-  descricao?: string;
-  criado_em?: string;
-  atualizado_em?: string;
-}
-
-/**
- * Interface do Usuário
- */
-export interface Usuario {
-  id: number;
-  username: string;
-  setor_id?: number | null;
-  role?: {
-    id: number;
-    name: string;
-  };
-  created_at?: string;
+/** Os cadastros que todas as telas leem. */
+export interface Cadastros {
+  categorias: Categoria[];
+  setores: Setor[];
+  usuarios: Usuario[];
 }
 
 // ========================================
@@ -126,6 +101,8 @@ export interface PatrimoniosContextData {
   createPatrimonio: (data: PatrimonioCreate) => Promise<Patrimonio>;
   updatePatrimonio: (id: number, data: PatrimonioUpdate) => Promise<Patrimonio>;
   deletePatrimonio: (id: number) => Promise<void>;
+  /** Aplica um cadastro que acabou de ser gravado na API (ver `useCadastros`). */
+  aplicarCadastros: (mudar: (cadastros: Cadastros) => Cadastros) => void;
   /** Busca de novo, mesmo com uma busca em andamento. */
   refreshData: () => Promise<void>;
   /** Busca por trás, ao entrar na tela. */

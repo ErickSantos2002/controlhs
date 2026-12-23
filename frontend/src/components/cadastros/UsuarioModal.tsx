@@ -76,7 +76,7 @@ const UsuarioModal: React.FC<UsuarioModalProps> = ({
         username: usuario.username,
         password: '', // Não mostra senha existente
         role_name: usuario.role_name || usuario.role?.name || 'Usuário',
-        setor_id: usuario.setor_id,
+        setor_id: usuario.setor_id ?? undefined,
         email: '',
       });
       // A listagem geral não traz e-mail (dado de pessoa): só o administrador
