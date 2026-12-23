@@ -23,6 +23,8 @@ REGRAS = [
     ("POST", "/baixas/", ADMIN_GERENTE),
     ("PUT", "/baixas/999", ADMIN),
     ("DELETE", "/baixas/999", ADMIN),
+    ("POST", "/baixas/999/aprovar", ADMIN),
+    ("POST", "/baixas/999/rejeitar", ADMIN),
     ("POST", "/inventarios/", ADMIN_GERENTE),
     ("PUT", "/inventarios/999", ADMIN_GERENTE),
     ("DELETE", "/inventarios/999", ADMIN),
@@ -39,7 +41,9 @@ REGRAS = [
 @pytest.mark.parametrize("metodo,caminho,podem", REGRAS, ids=[f"{m} {c}" for m, c, _ in REGRAS])
 def test_perfil_que_grava(cliente, db, logar_como, metodo, caminho, podem, perfil):
     logar_como(perfil)
-    resposta = cliente.request(metodo, caminho, json={})
+    # Rejeitar baixa confere o perfil dentro da função, depois do corpo: sem o
+    # motivo, a resposta seria 422 para todos. As outras rotas o ignoram.
+    resposta = cliente.request(metodo, caminho, json={"motivo_rejeicao": "x"})
     if perfil in podem:
         assert resposta.status_code in (400, 404, 422), resposta.text
     else:

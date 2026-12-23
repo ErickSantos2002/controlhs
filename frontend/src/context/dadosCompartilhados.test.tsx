@@ -224,4 +224,14 @@ describe('dados compartilhados', () => {
     expect(baixas.baixas.map((b) => b.id)).toContain(9);
     expect(transf.transferencias.map((t) => t.id)).toContain(10);
   });
+
+  it.each([
+    ['Administrador', true],
+    ['Gerente', false],
+    ['Gestor', false],
+    ['Usuário', false],
+  ])('%s aprova baixa: %s', async (role, pode) => {
+    await abrir({ id: 1, role });
+    expect(baixas.podeAprovar(baixa as never)).toBe(pode);
+  });
 });

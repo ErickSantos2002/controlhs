@@ -171,8 +171,8 @@ export const BaixasProvider: React.FC<{
     (baixa: Baixa): boolean => {
       const { role } = getUserInfo();
 
-      // Apenas administradores e gerentes podem aprovar baixas
-      return role === 'administrador' || role === 'gerente';
+      // A mesma regra da API.
+      return role === 'administrador';
     },
     [getUserInfo],
   );
