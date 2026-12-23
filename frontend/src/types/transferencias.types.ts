@@ -7,8 +7,6 @@
  * - motivo_rejeicao, data_aprovacao, observacoes
  */
 
-import type { Dispatch, SetStateAction } from 'react';
-
 // ========================================
 // INTERFACES PRINCIPAIS
 // ========================================
@@ -57,19 +55,6 @@ export interface TransferenciaCreate {
 }
 
 /**
- * Interface para atualização de transferência
- * Payload enviado para PUT /transferencias/{id}
- */
-export interface TransferenciaUpdate {
-  aprovado_por?: number;
-  observacoes?: string;
-  data_aprovacao?: string;
-  motivo_rejeicao?: string;
-  efetivada?: boolean;              // 🆕
-  data_efetivacao?: string;         // 🆕
-}
-
-/**
  * 🆕 Interface para aprovar transferência
  * Payload enviado para POST /transferencias/{id}/aprovar
  */
@@ -97,122 +82,6 @@ export type TransferenciaStatus =
   | 'rejeitada';    // motivo_rejeicao != null
 
 // ========================================
-// INTERFACES DE APOIO
-// ========================================
-
-/**
- * Interface do Patrimônio (importada do módulo patrimônios)
- */
-export interface Patrimonio {
-  id: number;
-  nome: string;
-  descricao?: string;
-  numero_serie?: string;
-  categoria_id?: number;
-  setor_id?: number;
-  responsavel_id?: number;
-  data_aquisicao?: string;
-  valor_aquisicao?: number;
-  valor_atual?: number;
-  status?: 'ativo' | 'manutencao' | 'baixado';
-  criado_em?: string;
-  atualizado_em?: string;
-}
-
-/**
- * Interface da Categoria
- */
-export interface Categoria {
-  id: number;
-  nome: string;
-  descricao?: string;
-  criado_em?: string;
-  atualizado_em?: string;
-}
-
-/**
- * Interface do Setor
- */
-export interface Setor {
-  id: number;
-  nome: string;
-  descricao?: string;
-  criado_em?: string;
-  atualizado_em?: string;
-}
-
-/**
- * Interface do Usuário
- * 🆕 Adicionado setor_id
- */
-export interface Usuario {
-  id: number;
-  username: string;
-  setor_id?: number | null;                // 🆕 Setor do usuário
-  role?: {
-    id: number;
-    name: string;
-  };
-  role_name?: string;
-  created_at?: string;
-}
-
-// ========================================
-// INTERFACES DE FILTROS
-// ========================================
-
-/**
- * Interface para filtros da página de transferências
- * 🆕 MODIFICADO: Filtros unificados de setor e responsável
- */
-export interface FiltrosTransferencia {
-  busca: string;
-  status: string;           // 'todos' | 'pendente' | 'aprovada' | 'concluida' | 'rejeitada'
-  setor: string;            // 🆕 UNIFICADO: busca em origem OU destino
-  responsavel: string;      // 🆕 UNIFICADO: busca em origem OU destino
-  patrimonio: string;
-  solicitante: string;
-  aprovador: string;
-  dataInicio?: string;
-  dataFim?: string;
-}
-
-/**
- * Interface para ordenação da tabela
- */
-export interface OrdenacaoTransferencia {
-  campo: OrdenacaoCampo;
-  direcao: 'asc' | 'desc';
-}
-
-/**
- * Type para campos de ordenação
- */
-export type OrdenacaoCampo =
-  | 'id'
-  | 'patrimonio_nome'
-  | 'setor_origem_nome'
-  | 'setor_destino_nome'
-  | 'responsavel_origem_nome'
-  | 'responsavel_destino_nome'
-  | 'solicitante_nome'          // 🆕
-  | 'data_transferencia'
-  | 'data_aprovacao'            // 🆕
-  | 'data_efetivacao'           // 🆕
-  | 'status'
-  | 'aprovador_nome';
-
-/**
- * Interface para paginação
- */
-export interface Paginacao {
-  paginaAtual: number;
-  itensPorPagina: number;
-  totalItens: number;
-  totalPaginas: number;
-}
-
-// ========================================
 // INTERFACES DO CONTEXT
 // ========================================
 
@@ -222,31 +91,11 @@ export interface Paginacao {
 export interface TransferenciasContextData {
   // Dados principais
   transferencias: Transferencia[];
-  patrimonios: Patrimonio[];
-  categorias: Categoria[];
-  setores: Setor[];
-  usuarios: Usuario[];
-
-  // Filtros
-  filtros: FiltrosTransferencia;
-  setFiltros: Dispatch<SetStateAction<FiltrosTransferencia>>;
-  /** Filtro e ordem de quem acabou de entrar na tela. */
-  restaurarFiltros: () => void;
-
-  // Ordenação
-  ordenacao: OrdenacaoTransferencia;
-  setOrdenacao: (ordenacao: OrdenacaoTransferencia) => void;
 
   // Estados
   loading: boolean;
   atualizando: boolean;
   error: string | null;
-
-  // Dados computados
-  transferenciasFiltradas: TransferenciaComStatus[];
-
-  // KPIs
-  kpis: TransferenciasKPIs;
 
   // Funções CRUD
   createTransferencia: (data: TransferenciaCreate) => Promise<void>;
@@ -262,7 +111,6 @@ export interface TransferenciasContextData {
   efetivarTransferencia: (id: number) => Promise<void>;
 
   // Funções de verificação
-  getTransferenciaStatus: (transferencia: Transferencia) => TransferenciaStatus;
   podeAprovar: (transferencia: Transferencia) => boolean;
   podeEfetivar: (transferencia: Transferencia) => boolean;
   verificarTransferenciaPendente: (patrimonio_id: number) => boolean;
@@ -270,142 +118,6 @@ export interface TransferenciasContextData {
   // Atualização
   refreshData: () => Promise<void>;
   atualizar: () => Promise<void>;
-}
-
-// ========================================
-// INTERFACES ESPECIAIS
-// ========================================
-
-/**
- * Interface para transferência com status calculado
- */
-export interface TransferenciaComStatus extends Transferencia {
-  status: TransferenciaStatus;
-}
-
-/**
- * Interface para KPIs de transferências
- */
-export interface TransferenciasKPIs {
-  total: number;
-  pendentes: number;
-  aprovadasMes: number;
-  rejeitadasMes: number;
-}
-
-/**
- * Interface para exportação Excel
- * 🆕 Adicionados novos campos
- */
-export interface TransferenciaExportData {
-  ID: number;
-  Patrimônio: string;
-  'Setor Origem': string;
-  'Setor Destino': string;
-  'Responsável Origem': string;
-  'Responsável Destino': string;
-  Solicitante: string;
-  'Data Solicitação': string;
-  Status: string;
-  Aprovador: string;
-  'Data Aprovação': string;
-  'Data Efetivação': string;      // 🆕
-  Motivo: string;
-  'Motivo Rejeição': string;      // 🆕
-  Observações: string;            // 🆕
-}
-
-// ========================================
-// ENUMS E CONSTANTES
-// ========================================
-
-/**
- * Cores dos badges de status
- */
-export const STATUS_COLORS: Record<TransferenciaStatus, string> = {
-  pendente:
-    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-400',
-  aprovada: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-400',
-  concluida:
-    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-400',
-  rejeitada: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400',
-};
-
-/**
- * Labels para exibição dos status
- */
-export const STATUS_LABELS: Record<TransferenciaStatus, string> = {
-  pendente: 'Pendente',
-  aprovada: 'Aprovada',
-  concluida: 'Concluída',
-  rejeitada: 'Rejeitada',
-};
-
-/**
- * Opções de itens por página
- */
-export const ITEMS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-// ========================================
-// TYPES AUXILIARES
-// ========================================
-
-/**
- * Type para erros de validação
- */
-export type ValidationErrors = Partial<
-  Record<keyof TransferenciaCreate, string>
->;
-
-/**
- * Type para modo do modal
- */
-export type ModalMode = 'create' | 'view' | 'approve' | 'reject' | null;
-
-/**
- * Type para tipo de aprovação
- */
-export type TipoAprovacao = 'aprovar' | 'rejeitar';
-
-/**
- * Type para ação de confirmação
- */
-export type ConfirmAction = {
-  type: 'delete' | 'approve' | 'reject' | 'transfer' | 'efetivar';  // 🆕 adicionado 'efetivar'
-  transferencia: Transferencia;
-  callback?: () => void;
-};
-
-// ========================================
-// 🆕 HELPERS DE VALIDAÇÃO
-// ========================================
-
-/**
- * Helper: Verifica se transferência está pendente
- */
-export function isTransferenciaPendente(t: Transferencia): boolean {
-  return !t.aprovado_por && !t.motivo_rejeicao && !t.efetivada;
-}
-
-/**
- * Helper: Verifica se transferência está aprovada (mas não efetivada)
- */
-export function isTransferenciaAprovada(t: Transferencia): boolean {
-  return !!t.aprovado_por && !t.efetivada && !t.motivo_rejeicao;
-}
-
-/**
- * Helper: Verifica se transferência está concluída (efetivada)
- */
-export function isTransferenciaConcluida(t: Transferencia): boolean {
-  return t.efetivada;
-}
-
-/**
- * Helper: Verifica se transferência está rejeitada
- */
-export function isTransferenciaRejeitada(t: Transferencia): boolean {
-  return !!t.motivo_rejeicao;
 }
 
 /**

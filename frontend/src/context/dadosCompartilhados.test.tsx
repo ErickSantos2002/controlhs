@@ -126,7 +126,7 @@ describe('dados compartilhados', () => {
   it('uma entrada pede cada lista uma vez', async () => {
     await abrir(admin);
     for (const l of LISTAS) expect(api[l], l).toHaveBeenCalledTimes(1);
-    expect(transf.patrimonios).toEqual([bem]);
+    expect(bens.patrimonios).toEqual([bem]);
     expect(baixas.patrimonios).toEqual([bem]);
     expect([bens.loading, transf.loading, baixas.loading]).toEqual([false, false, false]);
   });
@@ -143,30 +143,18 @@ describe('dados compartilhados', () => {
 
   it('entrar depois de montado aplica o filtro do perfil', async () => {
     await abrir(null);
-    await virar(gestor);
-    expect(transf.filtros.setor).toBe('2');
-    await virar(null);
     await virar({ id: 4, role: 'Usuário' });
-    expect(transf.filtros).toMatchObject({ setor: 'todos', responsavel: '4' });
     expect(baixas.filtros.solicitante).toBe('4');
   });
 
-  it('sair e entrar com outra pessoa não herda filtro nem dado', async () => {
+  it('sair e entrar com outra pessoa não herda dado', async () => {
     await abrir(gestor);
-    act(() => transf.setFiltros((f) => ({ ...f, status: 'pendente' })));
     await virar(null);
     expect(bens.patrimonios).toEqual([]);
     expect(transf.transferencias).toEqual([]);
     expect(baixas.baixas).toEqual([]);
     await virar(admin);
-    expect(transf.filtros).toMatchObject({ setor: 'todos', status: 'todos' });
-  });
-
-  it('restaurar volta ao padrão do perfil', async () => {
-    await abrir(gestor);
-    act(() => transf.setFiltros((f) => ({ ...f, setor: 'todos', status: 'pendente' })));
-    act(() => transf.restaurarFiltros());
-    expect(transf.filtros).toMatchObject({ setor: '2', status: 'todos' });
+    expect(transf.transferencias).toEqual([transferencia]);
   });
 
   it('efetivar transferência muda o bem em Patrimônios', async () => {
@@ -197,7 +185,7 @@ describe('dados compartilhados', () => {
     expect(r).toMatchObject({ nome: 'Mesa nova' });
     await act(async () => void (r = await bens.createPatrimonio({ nome: 'Outra' })));
     expect(r).toMatchObject({ id: 2 });
-    expect(transf.patrimonios.map((p) => p.nome)).toEqual(['Mesa nova', 'Outra']);
+    expect(bens.patrimonios.map((p) => p.nome)).toEqual(['Mesa nova', 'Outra']);
   });
 
   it('falha ao gravar lança e não troca a tela por erro', async () => {

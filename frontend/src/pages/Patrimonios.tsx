@@ -3,7 +3,6 @@ import { Barcode, Download, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react
 import { Helmet } from 'react-helmet';
 import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import * as XLSX from 'xlsx';
 import { BarraDeFiltros } from '../components/BarraDeFiltros';
 import { PatrimonioModal } from '../components/PatrimonioModal';
 import { ExcluirPatrimonio } from '../components/patrimonios/ExcluirPatrimonio';
@@ -29,6 +28,7 @@ import { useListaNoEndereco } from '../hooks/useListaNoEndereco';
 import { codigoDoBem, mostrarIdDoBem } from '../lib/conferencia';
 import { dataPura } from '../lib/datas';
 import { baixarEtiqueta } from '../lib/etiqueta';
+import { baixarExcel } from '../lib/excel';
 import type { Ordem } from '../lib/filtros';
 import {
   CAMPOS_DE_ORDEM,
@@ -169,9 +169,7 @@ export default function Patrimonios() {
       Depreciação: emReais(depreciacaoDe(b)),
       Status: STATUS.patrimonio[b.status ?? 'ativo'].rotulo,
     }));
-    const pasta = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(dados), 'Patrimônios');
-    XLSX.writeFile(pasta, `patrimonios_${new Date().toLocaleDateString('sv-SE')}.xlsx`);
+    baixarExcel(dados, 'Patrimônios', 'patrimonios');
   }
 
   return (

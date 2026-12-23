@@ -47,6 +47,7 @@ const MIGRADOS: string[] = [
   'pages/NotFound.tsx',
   'pages/PatrimonioPagina.tsx',
   'pages/Patrimonios.tsx',
+  'pages/Transferencias.tsx',
 ];
 
 const PROIBIDOS: [nome: string, padrao: RegExp, exemplo: string][] = [
