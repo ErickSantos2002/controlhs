@@ -20,8 +20,10 @@ interface e commit em **português do Brasil**.
   Theme → Auth → Patrimonios → Transferencias → Baixas → Cadastros → Inventario → Dashboard →
   Logs. Bens, categorias, setores e usuários vêm de `usePatrimonios()`, que as telas
   compartilham; carga nova usa `hooks/useCarga.ts` (falha com dado na tela só avisa).
-- Lista nova: `components/BarraDeFiltros.tsx`, com filtro, ordem e página no endereço
-  (modelo: `pages/Patrimonios.tsx` e `lib/patrimonios.ts`).
+- Lista nova: `components/BarraDeFiltros.tsx`, `components/PecasDaLista.tsx` e
+  `hooks/useListaNoEndereco.ts` (filtro, ordem e página no endereço); regras em `lib/`
+  (modelo: `pages/Transferencias.tsx` e `lib/transferencias.ts`). Aprovar e rejeitar:
+  `components/DecisaoModal.tsx`. Uma janela por vez: as do kit fecham juntas com Esc.
 - Visual: design system da HS. `src/design-system/` é **cópia do HelpHS, não se edita aqui**
   (origem em `VERSION.md`); kit em `components/ui/`, casca em `components/layout/`, menu em
   `lib/navegacao.ts`.
@@ -35,8 +37,8 @@ Comandos rodam **de dentro** da pasta da parte.
   **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**: dev local
   mexe em dado real. Para ver tela, use `npm run dev:simulado` (localhost:5174): API de
   mentira (`frontend/simulado/`). Gravam em memória, até reiniciar: conferência de
-  inventário, bens e anexos (o texto `falha` na observação, no nome ou na descrição simula
-  erro); o resto da escrita responde 501. Usuários
+  inventário, bens, anexos, transferências e baixas (o texto `falha` na observação, no nome,
+  na descrição ou no motivo simula erro); o resto da escrita responde 501. Usuários
   `admin`, `gerente`, `gestor`,
   `usuario`, com qualquer senha (`errada` simula o erro).
 - backend: `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload`.

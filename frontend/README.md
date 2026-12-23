@@ -132,7 +132,7 @@ npm run dev:simulado
 ```
 
 A aplicação estará disponível em: **http://localhost:5174**, com uma API de mentira
-(`simulado/`): conferência, bens e anexos gravam só em memória, até reiniciar. Usuários: `admin`, `gerente`, `gestor` e `usuario`, com
+(`simulado/`): conferência, bens, anexos, transferências e baixas gravam só em memória, até reiniciar. Usuários: `admin`, `gerente`, `gestor` e `usuario`, com
 qualquer senha (`errada` simula o erro).
 
 > **Cuidado**: `npm run dev` (porta 5173) usa a **API de produção**, com dados reais.
