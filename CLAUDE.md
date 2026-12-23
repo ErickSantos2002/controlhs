@@ -29,7 +29,9 @@ interface e commit em **português do Brasil**.
   ou efetiva, muda lá também. Gráfico novo: `components/painel/Barras.tsx` (sem biblioteca).
 - Visual: design system da HS. `src/design-system/` é **cópia do HelpHS, não se edita aqui**
   (origem em `VERSION.md`); kit em `components/ui/`, casca em `components/layout/`, menu em
-  `lib/navegacao.ts`.
+  `lib/navegacao.ts`. `src/test/padroes.test.ts` reprova em todo o `src/` cor fixa, `dark:`,
+  texto abaixo de 12px e `alert`/`confirm`/`prompt`. Desenho em
+  `docs/superpowers/specs/2026-12-23-redesign-design-system-design.md`.
 - Docs longos: `backend/README.md`, `backend/DEPLOY.md`, `frontend/README.md`.
 
 ## Rodar
@@ -89,8 +91,9 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
   (trava no fim de `app/main.py`); pública de propósito vai em `ROTAS_PUBLICAS`. Os routers
   de domínio põem o login em `APIRouter(dependencies=...)`; perfil com `exigir_perfil(...)`.
   Criar e alterar outro usuário: só Administrador.
-- Perfis: Administrador (tudo, usuários, aprova baixa), Gestor (cadastra, aprova
-  transferência), Colaborador (vê e pede transferência). No front, `/logs` só para
+- Perfis: Administrador (tudo; só ele aprova baixa, mexe em usuário e lê o log), Gerente
+  (categorias, setores, inventários, pede baixa), Gestor (cadastra bem; aprova transferência do
+  setor dele), Usuário (vê e pede transferência dos próprios bens). No front, `/logs` só para
   administrador (`RequireAdmin`); quem protege de fato é a API. Quem grava o quê está na tabela
   de `backend/tests/test_permissoes_de_gravacao.py`: mudou o perfil na tela, muda lá e na rota.
 - **Microsoft (Entra ID):** no ar desde 21/12/2026, copiado do ChamadosHS
@@ -109,18 +112,12 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
 - Setor ou categoria em uso não se exclui (a API responde 400): apagar limparia o campo de
   bens, pessoas, transferências e inventários. Não existe excluir usuário; para impedir a entrada, trocar a senha **e** tirar o e-mail.
 - Log de auditoria: só a API grava (`registrar_log`), só Administrador lê. Ação ou entidade
-  nova com nome de código ganha tradução em `frontend/src/lib/logs.ts`.
+  nova com nome de código ganha tradução nos dois lados: `frontend/src/lib/logs.ts` e
+  `backend/app/utils/nomes_do_log.py` (a busca usa; um teste compara).
 - Transferência: criar → `/{id}/aprovar` (com `efetivar_automaticamente` opcional) ou
   `/{id}/rejeitar` → `/{id}/efetivar`.
 - Anexos em `uploads/anexos/`, limite de 10 MB (middleware `LimitUploadSize`).
   CORS em `settings.CORS_ORIGINS`.
-
-## Redesign em andamento
-
-Todas as telas já estão no visual novo
-(`docs/superpowers/specs/2026-12-23-redesign-design-system-design.md`); falta a limpeza
-(etapa 8). Tela ou componente novo entra em `MIGRADOS` (`src/test/padroes.test.ts`), que
-proíbe cor fixa, `dark:`, texto abaixo de 12px e `window.confirm`/`prompt`/`alert`.
 
 ## Regras transversais
 
