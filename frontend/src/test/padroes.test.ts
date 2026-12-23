@@ -23,6 +23,7 @@ const MIGRADOS: string[] = [
   'components/ProtectedRoute.tsx',
   'components/ConfirmDialog.tsx',
   'components/PatrimonioModal.tsx',
+  'components/PecasDaLista.tsx',
   'components/SeletorDaLista.tsx',
   'components/SeloDeStatus.tsx',
   'components/inventarios/ItemDaConferencia.tsx',

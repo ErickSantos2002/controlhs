@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowRightLeft, PackageMinus } from 'lucide-react';
 import { useBaixas } from '../../context/BaixasContext';
-import { usePatrimonios } from '../../context/PatrimoniosContext';
 import { useTransferencias } from '../../context/TransferenciasContext';
+import { useNomes } from '../../hooks/useNomes';
 import { dataEHora } from '../../lib/datas';
 import { montarHistorico, type Movimento } from '../../lib/historicoDoBem';
 import { calcularStatusBaixa, TIPO_BAIXA_LABELS } from '../../types/baixas.types';
@@ -93,16 +93,6 @@ export function HistoricoDoBem({ bemId }: { bemId: number }) {
       />
     </>
   );
-}
-
-function useNomes() {
-  const { usuarios, setores } = usePatrimonios();
-  return {
-    pessoa: (id?: number | null) =>
-      id ? (usuarios.find((u) => u.id === id)?.username ?? `#${id}`) : '—',
-    setor: (id?: number | null) =>
-      id ? (setores.find((s) => s.id === id)?.nome ?? `#${id}`) : '—',
-  };
 }
 
 function LinhaDaTransferencia({ dado: t }: { dado: Transferencia }) {

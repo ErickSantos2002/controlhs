@@ -1,5 +1,13 @@
 import type { Patrimonio } from '../types/patrimonios.types';
 import { lerIdDoBem } from './conferencia';
+import {
+  ehData,
+  ehId,
+  escreverNoEndereco,
+  lerDoEndereco,
+  normalizar,
+  type Validos,
+} from './filtros';
 
 /** Regras da lista de patrimônios: filtro, ordem e totais. Sem React. */
 
@@ -41,10 +49,7 @@ export function filtrosPadrao({ id, role, setorId }: Pessoa): FiltrosDeBens {
   };
 }
 
-const ehId = (v: string) => v === 'todos' || /^[1-9]\d*$/.test(v);
-const ehData = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
-
-const VALIDOS: { [C in keyof FiltrosDeBens]: (valor: string) => boolean } = {
+export const VALIDOS_BENS: Validos<FiltrosDeBens> = {
   busca: () => true,
   categoria: ehId,
   setor: ehId,
@@ -54,31 +59,18 @@ const VALIDOS: { [C in keyof FiltrosDeBens]: (valor: string) => boolean } = {
   ate: ehData,
   especial: (v) => (ESPECIAIS as readonly string[]).includes(v),
 };
-const CAMPOS = Object.keys(VALIDOS) as (keyof FiltrosDeBens)[];
+
+/** O usuário comum não troca o responsável, nem pelo endereço. */
+export const travadosPara = (role: string): 'responsavel'[] =>
+  cuidaDeTodos(role) ? [] : ['responsavel'];
 
 /** Lê os filtros do endereço. O que falta ou não faz sentido fica no padrão. */
-export function lerFiltros(endereco: URLSearchParams, pessoa: Pessoa): FiltrosDeBens {
-  const filtros = filtrosPadrao(pessoa);
-  for (const campo of CAMPOS) {
-    const valor = endereco.get(campo);
-    if (valor === null || !VALIDOS[campo](valor)) continue;
-    if (campo === 'responsavel' && !cuidaDeTodos(pessoa.role)) continue;
-    Object.assign(filtros, { [campo]: valor });
-  }
-  return filtros;
-}
+export const lerFiltros = (endereco: URLSearchParams, pessoa: Pessoa): FiltrosDeBens =>
+  lerDoEndereco(endereco, filtrosPadrao(pessoa), VALIDOS_BENS, travadosPara(pessoa.role));
 
 /** Escreve no endereço só o que difere do padrão do perfil. */
-export function escreverFiltros(filtros: FiltrosDeBens, pessoa: Pessoa): URLSearchParams {
-  const padrao = filtrosPadrao(pessoa);
-  const endereco = new URLSearchParams();
-  for (const campo of CAMPOS)
-    if (filtros[campo] !== padrao[campo]) endereco.set(campo, filtros[campo]);
-  return endereco;
-}
-
-const normalizar = (texto: string) =>
-  texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+export const escreverFiltros = (filtros: FiltrosDeBens, pessoa: Pessoa): URLSearchParams =>
+  escreverNoEndereco(filtros, filtrosPadrao(pessoa));
 
 const isoLocal = (d: Date) =>
   [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');

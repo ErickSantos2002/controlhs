@@ -2,16 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Barcode, Download, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Helmet } from 'react-helmet';
 import toast from 'react-hot-toast';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { BarraDeFiltros } from '../components/BarraDeFiltros';
-import { Carregando } from '../components/Carregando';
 import { PatrimonioModal } from '../components/PatrimonioModal';
 import { ExcluirPatrimonio } from '../components/patrimonios/ExcluirPatrimonio';
+import { AcaoDaLinha, EstadoDaLista, FIXA, Numeros } from '../components/PecasDaLista';
 import { SeletorDaLista } from '../components/SeletorDaLista';
 import { SeloDeStatus, STATUS } from '../components/SeloDeStatus';
 import {
-  Alert,
   Button,
   Card,
   Input,
@@ -26,20 +25,22 @@ import {
 } from '../components/ui';
 import { usePatrimonios } from '../context/PatrimoniosContext';
 import { useAuth } from '../hooks/useAuth';
+import { useListaNoEndereco } from '../hooks/useListaNoEndereco';
 import { codigoDoBem, mostrarIdDoBem } from '../lib/conferencia';
 import { dataPura } from '../lib/datas';
 import { baixarEtiqueta } from '../lib/etiqueta';
+import type { Ordem } from '../lib/filtros';
 import {
   CAMPOS_DE_ORDEM,
   cuidaDeTodos,
   depreciacaoDe,
   emReais,
-  escreverFiltros,
   filtrosPadrao,
-  lerFiltros,
   ordenarBens,
   recortarBens,
   totalizar,
+  travadosPara,
+  VALIDOS_BENS,
   type CampoDeOrdem,
   type FiltroEspecial,
   type FiltrosDeBens,
@@ -61,9 +62,7 @@ const PERSONALIZADOS: { value: FiltroEspecial; label: string }[] = [
 ];
 
 // Dez colunas não cabem com o respiro do kit (`px-4`), e o `cn` dele não troca
-// classe repetida: daí o `!`. Ações ficam presas à direita quando a tabela rola.
-const FIXA = 'sticky right-0 bg-surface';
-
+// classe repetida: daí o `!`.
 const COLUNAS: { rotulo: string; campo?: CampoDeOrdem; classe?: string }[] = [
   { rotulo: 'ID', campo: 'id' },
   { rotulo: 'Nome', campo: 'nome' },
@@ -77,12 +76,7 @@ const COLUNAS: { rotulo: string; campo?: CampoDeOrdem; classe?: string }[] = [
   { rotulo: 'Ações', classe: `text-right ${FIXA}` },
 ];
 
-/** `nome` ou `-nome` no endereço. Sem nada, pelo ID. */
-function lerOrdem(texto: string | null): { campo: CampoDeOrdem; direcao: 'asc' | 'desc' } {
-  const campo = CAMPOS_DE_ORDEM.find((c) => c === texto?.replace(/^-/, ''));
-  if (!campo) return { campo: 'id', direcao: 'asc' };
-  return { campo, direcao: texto?.startsWith('-') ? 'desc' : 'asc' };
-}
+const ORDEM_PADRAO: Ordem<CampoDeOrdem> = { campo: 'id', direcao: 'asc' };
 
 export default function Patrimonios() {
   const {
@@ -99,7 +93,6 @@ export default function Patrimonios() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
-  const [endereco, setEndereco] = useSearchParams();
 
   const [janela, setJanela] = useState<{ bem: Patrimonio | null } | null>(null);
   const [aExcluir, setAExcluir] = useState<Patrimonio | null>(null);
@@ -115,12 +108,20 @@ export default function Patrimonios() {
   // Filtro, ordem e página moram no endereço: voltar do bem devolve a lista
   // como estava, e dá para mandar o link.
   const id = user?.id ?? 0;
-  const pessoa = useMemo(
-    () => ({ id, role, setorId: localStorage.getItem('setor_id') ?? '' }),
+  const padrao = useMemo(
+    () => filtrosPadrao({ id, role, setorId: localStorage.getItem('setor_id') ?? '' }),
     [id, role],
   );
-  const filtros = useMemo(() => lerFiltros(endereco, pessoa), [endereco, pessoa]);
-  const { campo, direcao } = lerOrdem(endereco.get('ordem'));
+  const travados = useMemo(() => travadosPara(role), [role]);
+  const { filtros, ordem, pedida, diferentes, filtrar, ordenarPor, irPara, limpar } =
+    useListaNoEndereco({
+      padrao,
+      validos: VALIDOS_BENS,
+      travados,
+      campos: CAMPOS_DE_ORDEM,
+      ordemPadrao: ORDEM_PADRAO,
+    });
+  const { campo, direcao } = ordem;
 
   const visiveis = useMemo(
     () => ordenarBens(recortarBens(patrimonios, filtros), campo, direcao),
@@ -138,23 +139,9 @@ export default function Patrimonios() {
   const pessoas = useMemo(() => usuarios.map((u) => ({ id: u.id, nome: u.username })), [usuarios]);
 
   const paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
-  const pedida = Math.trunc(Number(endereco.get('pagina'))) || 1;
   const pagina = Math.min(Math.max(1, pedida), paginas);
   const daPagina = visiveis.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
-  /** Mudar filtro ou ordem volta à primeira página. */
-  const ir = (novos: FiltrosDeBens, ordem = endereco.get('ordem'), novaPagina = 1) => {
-    const novo = escreverFiltros(novos, pessoa);
-    if (ordem && ordem !== 'id') novo.set('ordem', ordem);
-    if (novaPagina > 1) novo.set('pagina', String(novaPagina));
-    setEndereco(novo, { replace: true });
-  };
-  const filtrar = (mudanca: Partial<FiltrosDeBens>) => ir({ ...filtros, ...mudanca });
-
-  const padrao = filtrosPadrao(pessoa);
-  const diferentes = (Object.keys(padrao) as (keyof FiltrosDeBens)[]).filter(
-    (c) => filtros[c] !== padrao[c],
-  );
   const ativosEmMais = diferentes.filter((c) =>
     ['responsavel', 'de', 'ate', 'especial'].includes(c),
   ).length;
@@ -200,7 +187,7 @@ export default function Patrimonios() {
         aoBuscar={(busca) => filtrar({ busca })}
         rotuloDaBusca="Buscar por ID, nome, descrição ou série"
         podeLimpar={diferentes.length > 0}
-        aoLimpar={() => ir(padrao)}
+        aoLimpar={limpar}
         ativosEmMais={ativosEmMais}
         filtros={
           <>
@@ -299,162 +286,139 @@ export default function Patrimonios() {
         }
       />
 
-      {error ? (
-        <Alert variant="danger">
-          <p>{error}</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="mt-3"
-            onClick={() => void refreshData()}
-          >
-            Tentar novamente
-          </Button>
-        </Alert>
-      ) : loading ? (
-        <div className="py-16">
-          <Carregando />
-        </div>
-      ) : (
-        <>
-          <dl
-            aria-label="Totais"
-            className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-borda bg-surface px-4 py-3 text-sm"
-          >
-            {[
+      <EstadoDaLista
+        erro={error}
+        carregando={loading}
+        aoTentar={() => void refreshData()}
+        vazio={
+          visiveis.length > 0
+            ? null
+            : diferentes.length > 0
+              ? 'Nenhum patrimônio para mostrar com esses filtros.'
+              : 'Nenhum patrimônio para mostrar.'
+        }
+        numeros={
+          <Numeros
+            rotulo="Totais"
+            itens={[
               ['Bens', totais.total.toLocaleString('pt-BR')],
               ['Valor atual', emReais(totais.valor)],
               ['Depreciação', emReais(totais.depreciacao)],
-            ].map(([rotulo, valor]) => (
-              <div key={rotulo} className="flex gap-2">
-                <dt className="text-conteudo-muted">{rotulo}</dt>
-                <dd className="font-semibold tabular-nums text-conteudo-heading">{valor}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {visiveis.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-borda-control p-10 text-center text-sm text-conteudo-muted">
-              {diferentes.length > 0
-                ? 'Nenhum patrimônio para mostrar com esses filtros.'
-                : 'Nenhum patrimônio para mostrar.'}
-            </p>
-          ) : (
-            <Card padding="none" className="overflow-hidden">
-              <Table>
-                <TableHead>
-                  <tr>
-                    {COLUNAS.map((c) => (
-                      <TableHeaderCell
-                        key={c.rotulo}
-                        className={`!px-2 !tracking-normal ${c.classe ?? ''}`}
-                        sortable={!!c.campo}
-                        sorted={c.campo === campo ? direcao : null}
-                        onSort={() =>
-                          ir(filtros, c.campo === campo && direcao === 'asc' ? `-${campo}` : c.campo)
-                        }
-                      >
-                        {c.rotulo}
-                      </TableHeaderCell>
-                    ))}
-                  </tr>
-                </TableHead>
-                <TableBody>
-                  {daPagina.map((bem) => (
-                    // Sem `clickable`: o teclado entra pelo link do nome.
-                    <TableRow
-                      key={bem.id}
-                      className="group cursor-pointer hover:bg-surface-elevated"
-                      onClick={() => abrirBem(bem)}
+            ]}
+          />
+        }
+      >
+        <Card padding="none" className="overflow-hidden">
+          <Table>
+            <TableHead>
+              <tr>
+                {COLUNAS.map((c) => (
+                  <TableHeaderCell
+                    key={c.rotulo}
+                    className={`!px-2 !tracking-normal ${c.classe ?? ''}`}
+                    sortable={!!c.campo}
+                    sorted={c.campo === campo ? direcao : null}
+                    onSort={() => c.campo && ordenarPor(c.campo)}
+                  >
+                    {c.rotulo}
+                  </TableHeaderCell>
+                ))}
+              </tr>
+            </TableHead>
+            <TableBody>
+              {daPagina.map((bem) => (
+                // Sem `clickable`: o teclado entra pelo link do nome.
+                <TableRow
+                  key={bem.id}
+                  className="group cursor-pointer hover:bg-surface-elevated"
+                  onClick={() => abrirBem(bem)}
+                >
+                  <TableCell muted className="!px-2 tabular-nums">
+                    {mostrarIdDoBem(bem.id)}
+                  </TableCell>
+                  <TableCell className="min-w-36 !px-2">
+                    <Link
+                      to={`/patrimonios/${bem.id}`}
+                      state={{ lista: pathname + search }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="break-words font-medium text-conteudo-heading hover:underline"
                     >
-                      <TableCell muted className="!px-2 tabular-nums">
-                        {mostrarIdDoBem(bem.id)}
-                      </TableCell>
-                      <TableCell className="min-w-36 !px-2">
-                        <Link
-                          to={`/patrimonios/${bem.id}`}
-                          state={{ lista: pathname + search }}
-                          onClick={(e) => e.stopPropagation()}
-                          className="break-words font-medium text-conteudo-heading hover:underline"
-                        >
-                          {bem.nome}
-                        </Link>
-                        {bem.numero_serie && (
-                          <span className="block break-all text-xs text-conteudo-muted">
-                            {bem.numero_serie}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="!px-2">
-                        {nomes.categoria.get(bem.categoria_id ?? 0) ?? '—'}
-                      </TableCell>
-                      <TableCell className="!px-2">
-                        {nomes.pessoa.get(bem.responsavel_id ?? 0) ?? '—'}
-                      </TableCell>
-                      <TableCell className="!px-2">
-                        {nomes.setor.get(bem.setor_id ?? 0) ?? '—'}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap !px-2 tabular-nums">
-                        {dataPura(bem.data_aquisicao)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
-                        {emReais(bem.valor_atual)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
-                        {emReais(depreciacaoDe(bem))}
-                      </TableCell>
-                      <TableCell className="!px-2">
-                        <SeloDeStatus dominio="patrimonio" status={bem.status ?? 'ativo'} />
-                      </TableCell>
-                      <TableCell
-                        className={`!px-2 ${FIXA} transition-colors group-hover:bg-surface-elevated`}
-                        onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end">
-                          <Acao
-                            rotulo={`Etiqueta de ${bem.nome}`}
-                            icone={<Barcode size={16} aria-hidden="true" />}
-                            aoClicar={() =>
-                              baixarEtiqueta(bem).catch((err: Error) => toast.error(err.message))
-                            }
-                          />
-                          {veTodos && (
-                            <Acao
-                              rotulo={`Editar ${bem.nome}`}
-                              icone={<Pencil size={16} aria-hidden="true" />}
-                              aoClicar={() => setJanela({ bem })}
+                      {bem.nome}
+                    </Link>
+                    {bem.numero_serie && (
+                      <span className="block break-all text-xs text-conteudo-muted">
+                        {bem.numero_serie}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="!px-2">
+                    {nomes.categoria.get(bem.categoria_id ?? 0) ?? '—'}
+                  </TableCell>
+                  <TableCell className="!px-2">
+                    {nomes.pessoa.get(bem.responsavel_id ?? 0) ?? '—'}
+                  </TableCell>
+                  <TableCell className="!px-2">
+                    {nomes.setor.get(bem.setor_id ?? 0) ?? '—'}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-2 tabular-nums">
+                    {dataPura(bem.data_aquisicao)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
+                    {emReais(bem.valor_atual)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
+                    {emReais(depreciacaoDe(bem))}
+                  </TableCell>
+                  <TableCell className="!px-2">
+                    <SeloDeStatus dominio="patrimonio" status={bem.status ?? 'ativo'} />
+                  </TableCell>
+                  <TableCell
+                    className={`!px-2 ${FIXA} transition-colors group-hover:bg-surface-elevated`}
+                    onClick={(e) => e.stopPropagation()}>
+                    <div className="flex justify-end">
+                      <AcaoDaLinha
+                        rotulo={`Etiqueta de ${bem.nome}`}
+                        icone={<Barcode size={16} aria-hidden="true" />}
+                        aoClicar={() =>
+                          baixarEtiqueta(bem).catch((err: Error) => toast.error(err.message))
+                        }
+                      />
+                      {veTodos && (
+                        <AcaoDaLinha
+                          rotulo={`Editar ${bem.nome}`}
+                          icone={<Pencil size={16} aria-hidden="true" />}
+                          aoClicar={() => setJanela({ bem })}
+                        />
+                      )}
+                      {podeExcluir && (
+                        <AcaoDaLinha
+                          rotulo={`Excluir ${bem.nome}`}
+                          icone={
+                            <Trash2
+                              size={16}
+                              aria-hidden="true"
+                              className="text-on-tint-danger"
                             />
-                          )}
-                          {podeExcluir && (
-                            <Acao
-                              rotulo={`Excluir ${bem.nome}`}
-                              icone={
-                                <Trash2
-                                  size={16}
-                                  aria-hidden="true"
-                                  className="text-on-tint-danger"
-                                />
-                              }
-                              aoClicar={() => setAExcluir(bem)}
-                            />
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <Pagination
-                className="p-3"
-                page={pagina}
-                pageSize={POR_PAGINA}
-                total={visiveis.length}
-                itemLabel="bens"
-                onPageChange={(nova) => ir(filtros, undefined, nova)}
-              />
-            </Card>
-          )}
-        </>
-      )}
+                          }
+                          aoClicar={() => setAExcluir(bem)}
+                        />
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Pagination
+            className="p-3"
+            page={pagina}
+            pageSize={POR_PAGINA}
+            total={visiveis.length}
+            itemLabel="bens"
+            onPageChange={irPara}
+          />
+        </Card>
+      </EstadoDaLista>
 
       <PatrimonioModal
         aberto={janela !== null}
@@ -468,27 +432,5 @@ export default function Patrimonios() {
         aoExcluir={() => setAExcluir(null)}
       />
     </div>
-  );
-}
-
-function Acao({
-  rotulo,
-  icone,
-  aoClicar,
-}: {
-  rotulo: string;
-  icone: React.ReactNode;
-  aoClicar: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={rotulo}
-      title={rotulo}
-      onClick={aoClicar}
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-conteudo-muted transition-colors hover:bg-surface sm:h-8 sm:w-8 hover:text-conteudo-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
-    >
-      {icone}
-    </button>
   );
 }

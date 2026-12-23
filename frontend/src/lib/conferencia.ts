@@ -1,3 +1,4 @@
+import { normalizar } from './filtros';
 import type { InventarioStats, ItemInventario, SituacaoItem } from '../types/inventarios.types';
 
 /**
@@ -24,9 +25,6 @@ export interface Recorte {
   /** Itens (`id`) recém-marcados, que o filtro de situação não esconde. */
   fixados: ReadonlySet<number>;
 }
-
-const normalizar = (texto: string) =>
-  texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /** Os itens a mostrar, sempre pela ordem do ID do bem. */
 export function recortarItens(itens: ItemInventario[], recorte: Recorte): ItemInventario[] {
