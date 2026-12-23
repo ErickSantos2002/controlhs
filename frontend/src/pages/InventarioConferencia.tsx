@@ -1,719 +1,379 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Search,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  Package,
-  Loader2,
-  AlertCircle as AlertCircleIcon,
-  Save,
-  Plus,
-  Trash2,
-  FileText,
-} from 'lucide-react';
-import {
-  getInventario,
-  getEstatisticasInventario,
-  listItensInventario,
-  atualizarItemInventario,
-  adicionarItemInventario,
-  removerItemInventario,
-  finalizarInventario,
-  cancelarInventario,
-} from '../services/controlapi';
-import type {
-  InventarioComItens,
-  ItemInventario,
-  InventarioStats,
-  SituacaoItem,
-} from '../types/inventarios.types';
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Helmet } from 'react-helmet';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Carregando } from '../components/Carregando';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ItemDaConferencia } from '../components/inventarios/ItemDaConferencia';
+import { SeloDeStatus, STATUS } from '../components/SeloDeStatus';
+import { Alert, Button, Input, SelectMenu, Textarea } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
+import { useConferencia } from '../hooks/useConferencia';
+import { lerIdDoBem, mostrarIdDoBem, recortarItens, type Recorte } from '../lib/conferencia';
+import { plural } from '../lib/utils';
+import type { ItemInventario, SituacaoItem } from '../types/inventarios.types';
 
-// ========================================
-// COMPONENTE PRINCIPAL
-// ========================================
+const SITUACOES = [
+  { value: 'todos', label: 'Todas as situações' },
+  ...Object.entries(STATUS.itemInventario).map(([value, { rotulo }]) => ({ value, label: rotulo })),
+];
 
-const InventarioConferencia: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+const NENHUM: ReadonlySet<number> = new Set();
+
+const nomeDoBem = (item: ItemInventario) =>
+  `${mostrarIdDoBem(item.patrimonio_id)} ${item.patrimonio?.nome ?? ''}`.trim();
+
+/** A `key` faz cada sessão começar do zero ao trocar de endereço. */
+export default function InventarioConferencia() {
+  const { id } = useParams();
+  return <Conferencia key={id} id={Number(id)} />;
+}
+
+function Conferencia({ id }: { id: number }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const conferencia = useConferencia(id);
+  const { inventario, numeros, gravando, falhas, marcar, salvarObservacao } = conferencia;
 
-  // ========================================
-  // ESTADOS
-  // ========================================
+  const [busca, setBusca] = useState('');
+  const [situacao, setSituacao] = useState<Recorte['situacao']>('todos');
+  const [bemLido, setBemLido] = useState<number | null>(null);
+  const [foraDaSessao, setForaDaSessao] = useState<number | null>(null);
+  const [fixados, setFixados] = useState(NENHUM);
+  const [rascunhos, setRascunhos] = useState<Record<number, string>>({});
+  const [janela, setJanela] = useState<'finalizar' | 'cancelar' | null>(null);
+  const [observacaoFinal, setObservacaoFinal] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
 
-  const [inventario, setInventario] = useState<InventarioComItens | null>(null);
-  const [stats, setStats] = useState<InventarioStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [buscaLocal, setBuscaLocal] = useState('');
-  const [filtroSituacao, setFiltroSituacao] = useState<string>('todos');
-  const [savingItemId, setSavingItemId] = useState<number | null>(null);
-  const [editingItemId, setEditingItemId] = useState<number | null>(null);
-  const [editingObservacoes, setEditingObservacoes] = useState('');
-  const [editingSituacao, setEditingSituacao] = useState<SituacaoItem | ''>('');
-  const [showFinalizarModal, setShowFinalizarModal] = useState(false);
-  const [observacoesFinais, setObservacoesFinais] = useState('');
-  const [finalizing, setFinalizing] = useState(false);
+  const itens = useMemo(() => inventario?.itens ?? [], [inventario]);
+  const visiveis = useMemo(
+    () => recortarItens(itens, { busca, situacao, bemLido, fixados }),
+    [itens, busca, situacao, bemLido, fixados],
+  );
 
-  // ========================================
-  // PERMISSÕES
-  // ========================================
+  const buscar = useCallback((texto: string) => {
+    setBusca(texto);
+    setBemLido(null);
+    setForaDaSessao(null);
+    setFixados(NENHUM);
+  }, []);
 
-  const userRole = user?.role?.toLowerCase() || '';
-  const canEdit = ['administrador', 'gerente'].includes(userRole);
-
-  // ========================================
-  // FETCH DE DADOS
-  // ========================================
-
-  const fetchData = async () => {
-    if (!id) return;
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const [invData, statsData] = await Promise.all([
-        getInventario(parseInt(id)),
-        getEstatisticasInventario(parseInt(id)),
-      ]);
-
-      setInventario(invData);
-      setStats(statsData);
-    } catch (err: any) {
-      console.error('Erro ao carregar dados:', err);
-      setError(
-        err.response?.data?.detail || 'Erro ao carregar dados do inventário',
-      );
-    } finally {
-      setLoading(false);
-    }
+  const filtrar = (nova: Recorte['situacao']) => {
+    setSituacao(nova);
+    setBemLido(null);
+    setFixados(NENHUM);
   };
 
-  useEffect(() => {
-    fetchData();
-  }, [id]);
+  /** Fim de um bem no fluxo do leitor: pronto para a próxima etiqueta. */
+  const avancar = useCallback(() => {
+    buscar('');
+    campo.current?.focus();
+  }, [buscar]);
 
-  // ========================================
-  // FILTROS
-  // ========================================
+  /** Enter no campo. É assim que o leitor de código de barras termina. */
+  const lerEtiqueta = (e: FormEvent) => {
+    e.preventDefault();
+    const lido = lerIdDoBem(campo.current?.value ?? '');
+    if (lido === null) return;
+    const existe = itens.some((i) => i.patrimonio_id === lido);
+    setBemLido(existe ? lido : null);
+    setForaDaSessao(existe ? null : lido);
+    // Selecionado, o texto é trocado pela próxima leitura em vez de emendar nela.
+    campo.current?.select();
+  };
 
-  const itensFiltrados = useMemo(() => {
-    if (!inventario) return [];
+  const aoRascunhar = useCallback((itemId: number, texto: string | undefined) => {
+    setRascunhos(({ [itemId]: _anterior, ...outros }) =>
+      texto === undefined ? outros : { ...outros, [itemId]: texto },
+    );
+  }, []);
 
-    let resultado = [...inventario.itens];
+  const aoMarcar = useCallback(
+    (item: ItemInventario, nova: SituacaoItem) => {
+      void marcar(item.id, nova);
+      setFixados((s) => new Set(s).add(item.id));
+      if (nova === 'divergencia') {
+        setRascunhos((r) => ({ [item.id]: item.observacoes ?? '', ...r }));
+      } else if (bemLido !== null) {
+        avancar();
+      }
+    },
+    [marcar, bemLido, avancar],
+  );
 
-    // Filtro de busca
-    if (buscaLocal) {
-      const buscaLower = buscaLocal.toLowerCase();
-      resultado = resultado.filter((item) => {
-        return (
-          item.patrimonio?.nome?.toLowerCase().includes(buscaLower) ||
-          item.patrimonio?.numero_serie?.toLowerCase().includes(buscaLower)
-        );
+  const aoSalvarObservacao = useCallback(
+    async (item: ItemInventario, texto: string) => {
+      if (!(await salvarObservacao(item.id, texto))) return;
+      // Se a pessoa continuou escrevendo durante a gravação, o texto novo fica.
+      setRascunhos((r) => {
+        if (r[item.id] !== texto) return r;
+        const { [item.id]: _salvo, ...outros } = r;
+        return outros;
       });
-    }
+      if (bemLido === item.patrimonio_id) avancar();
+    },
+    [salvarObservacao, bemLido, avancar],
+  );
 
-    // Filtro de situação
-    if (filtroSituacao && filtroSituacao !== 'todos') {
-      resultado = resultado.filter((item) => item.situacao === filtroSituacao);
-    }
-
-    return resultado;
-  }, [inventario, buscaLocal, filtroSituacao]);
-
-  // ========================================
-  // HANDLERS
-  // ========================================
-
-  const handleEditItem = (item: ItemInventario) => {
-    setEditingItemId(item.id);
-    setEditingSituacao(item.situacao);
-    setEditingObservacoes(item.observacoes || '');
-  };
-
-  const handleCancelEdit = () => {
-    setEditingItemId(null);
-    setEditingSituacao('');
-    setEditingObservacoes('');
-  };
-
-  const handleSaveItem = async (itemId: number) => {
-    if (!id || !editingSituacao) return;
-
-    setSavingItemId(itemId);
-    try {
-      await atualizarItemInventario(parseInt(id), itemId, {
-        situacao: editingSituacao,
-        observacoes: editingObservacoes || null,
-      });
-
-      // Atualiza localmente
-      setInventario((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          itens: prev.itens.map((item) =>
-            item.id === itemId
-              ? {
-                  ...item,
-                  situacao: editingSituacao,
-                  observacoes: editingObservacoes || null,
-                  conferido_por: user?.id,
-                  data_conferencia: new Date().toISOString(),
-                }
-              : item,
-          ),
-        };
-      });
-
-      // Atualiza estatísticas
-      await getEstatisticasInventario(parseInt(id)).then(setStats);
-
-      handleCancelEdit();
-    } catch (err: any) {
-      console.error('Erro ao salvar item:', err);
-      alert(err.response?.data?.detail || 'Erro ao salvar alterações do item');
-    } finally {
-      setSavingItemId(null);
-    }
-  };
-
-  const handleFinalizar = async () => {
-    if (!id) return;
-
-    setFinalizing(true);
-    try {
-      await finalizarInventario(parseInt(id), {
-        observacoes_finais: observacoesFinais || null,
-      });
-
-      alert('Inventário finalizado com sucesso!');
-      navigate('/inventarios');
-    } catch (err: any) {
-      console.error('Erro ao finalizar inventário:', err);
-      alert(err.response?.data?.detail || 'Erro ao finalizar inventário');
-    } finally {
-      setFinalizing(false);
-      setShowFinalizarModal(false);
-    }
-  };
-
-  const handleCancelar = async () => {
-    if (!id) return;
-    if (!confirm('Tem certeza que deseja cancelar este inventário?')) return;
-
-    try {
-      await cancelarInventario(parseInt(id));
-      alert('Inventário cancelado!');
-      navigate('/inventarios');
-    } catch (err: any) {
-      console.error('Erro ao cancelar inventário:', err);
-      alert(err.response?.data?.detail || 'Erro ao cancelar inventário');
-    }
-  };
-
-  // ========================================
-  // HELPERS
-  // ========================================
-
-  const getSituacaoLabel = (situacao: string) => {
-    const labels: { [key: string]: string } = {
-      encontrado: 'Encontrado',
-      nao_encontrado: 'Não Encontrado',
-      divergencia: 'Divergência',
-      conferido: 'Conferido',
-    };
-    return labels[situacao] || situacao;
-  };
-
-  const getSituacaoColor = (situacao: string) => {
-    const colors: { [key: string]: string } = {
-      encontrado: 'text-green-600',
-      nao_encontrado: 'text-red-600',
-      divergencia: 'text-orange-600',
-      conferido: 'text-blue-600',
-    };
-    return colors[situacao] || 'text-gray-600';
-  };
-
-  const getSituacaoIcon = (situacao: string) => {
-    const icons: { [key: string]: any } = {
-      encontrado: CheckCircle,
-      nao_encontrado: XCircle,
-      divergencia: AlertTriangle,
-      conferido: CheckCircle,
-    };
-    return icons[situacao] || Package;
-  };
-
-  // ========================================
-  // LOADING & ERROR STATES
-  // ========================================
-
-  if (loading) {
+  if (conferencia.carregando) return <Carregando />;
+  if (!inventario)
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <div className="mx-auto max-w-xl space-y-4">
+        <Alert variant="danger">{conferencia.erro}</Alert>
+        <Button to="/inventarios" variant="secondary">
+          Voltar para Inventários
+        </Button>
       </div>
     );
-  }
 
-  if (error || !inventario) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <AlertCircleIcon className="w-12 h-12 mx-auto mb-4 text-red-500" />
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
-            Erro ao carregar inventário
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            {error || 'Inventário não encontrado'}
-          </p>
-          <button
-            onClick={() => navigate('/inventarios')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            Voltar para Inventários
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const aberta = inventario.status === 'em_andamento';
+  const podeEditar =
+    aberta && ['administrador', 'gerente'].includes(user?.role?.toLowerCase() ?? '');
+  const respondidos = numeros.total_itens - numeros.pendentes;
+  const naoGravados = itens.filter((i) => falhas.has(i.id));
+  const naoSalvos = itens.filter(
+    (i) => rascunhos[i.id] !== undefined && rascunhos[i.id].trim() !== (i.observacoes ?? ''),
+  );
+  const lidoComDivergencia =
+    podeEditar && itens.some((i) => i.patrimonio_id === bemLido && i.situacao === 'divergencia');
 
-  // ========================================
-  // RENDER
-  // ========================================
+  const encerrar = async () => {
+    setOcupado(true);
+    const finalizando = janela === 'finalizar';
+    const deuCerto = finalizando
+      ? await conferencia.finalizar(observacaoFinal)
+      : await conferencia.cancelar();
+    setOcupado(false);
+    if (!deuCerto) return;
+    toast.success(finalizando ? 'Inventário finalizado.' : 'Inventário cancelado.');
+    navigate('/inventarios');
+  };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Cabeçalho */}
-      <div className="bg-white/95 dark:bg-[#1e1e1e]/95 rounded-xl shadow-md border border-gray-200 dark:border-[#2d2d2d] p-6 mb-6 transition-colors">
-        {/* Botão Voltar */}
-        <button
-          onClick={() => navigate('/inventarios')}
-          className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 mb-4 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Voltar para Inventários
-        </button>
+    <div className="mx-auto max-w-5xl space-y-4">
+      <Helmet>
+        <title>{`${inventario.titulo} | ControlHS`}</title>
+      </Helmet>
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          {/* Título e descrição */}
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-[#facc15] tracking-tight">
+      <Button
+        to="/inventarios"
+        variant="ghost"
+        className="-ml-4 min-h-11"
+        icon={<ArrowLeft size={16} aria-hidden="true" />}
+      >
+        Voltar para Inventários
+      </Button>
+
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 break-words text-xl font-semibold text-conteudo-heading">
               {inventario.titulo}
             </h1>
-
-            {inventario.descricao && (
-              <p className="text-gray-600 dark:text-gray-300 mt-1">
-                {inventario.descricao}
-              </p>
-            )}
+            {!aberta && <SeloDeStatus dominio="inventario" status={inventario.status} />}
           </div>
-
-          {/* Botões de ação */}
-          {canEdit && inventario.status === 'em_andamento' && (
-            <div className="flex flex-wrap gap-2">
-              {/* Cancelar */}
-              <button
-                onClick={handleCancelar}
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg
-                  text-gray-700 dark:text-gray-300
-                  bg-white dark:bg-[#1f1f1f]
-                  border border-gray-300 dark:border-gray-600
-                  hover:bg-gray-50 dark:hover:bg-[#2a2a2a]
-                  shadow-sm hover:shadow-md
-                  transition-all duration-200"
-              >
-                Cancelar Inventário
-              </button>
-
-              {/* Finalizar */}
-              <button
-                onClick={() => setShowFinalizarModal(true)}
-                className="flex items-center gap-2 px-4 py-2 
-                  bg-gradient-to-r from-green-500 to-emerald-600
-                  text-white font-medium rounded-lg shadow-md
-                  hover:from-green-400 hover:to-emerald-500
-                  dark:hover:from-green-600 dark:hover:to-green-500
-                  transition-all duration-300"
-              >
-                Finalizar Inventário
-              </button>
-            </div>
+          {inventario.descricao && (
+            <p className="mt-1 break-words text-sm text-conteudo-muted">{inventario.descricao}</p>
           )}
         </div>
-      </div>
-
-      {/* Estatísticas */}
-      {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-          {/* Total de Itens */}
-          <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-700 dark:text-gray-400">
-                  Total de Itens
-                </p>
-                <p className="text-3xl font-semibold text-blue-600 dark:text-blue-400 mt-2 tracking-tight">
-                  {stats.total_itens}
-                </p>
-              </div>
-              <div className="bg-blue-100/70 dark:bg-blue-900/40 p-3 rounded-full">
-                <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Encontrados */}
-          <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-700 dark:text-gray-400">
-                  Encontrados
-                </p>
-                <p className="text-3xl font-semibold text-green-600 dark:text-green-400 mt-2 tracking-tight">
-                  {stats.encontrados}
-                </p>
-              </div>
-              <div className="bg-green-100/70 dark:bg-green-900/40 p-3 rounded-full">
-                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Não Encontrados */}
-          <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-700 dark:text-gray-400">
-                  Não Encontrados
-                </p>
-                <p className="text-3xl font-semibold text-red-600 dark:text-red-400 mt-2 tracking-tight">
-                  {stats.nao_encontrados}
-                </p>
-              </div>
-              <div className="bg-red-100/70 dark:bg-red-900/40 p-3 rounded-full">
-                <XCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Divergências */}
-          <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-700 dark:text-gray-400">
-                  Divergências
-                </p>
-                <p className="text-3xl font-semibold text-orange-600 dark:text-orange-400 mt-2 tracking-tight">
-                  {stats.divergencias}
-                </p>
-              </div>
-              <div className="bg-orange-100/70 dark:bg-orange-900/40 p-3 rounded-full">
-                <AlertTriangle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Conferidos */}
-          <div className="bg-white/95 dark:bg-[#1e1e1e]/95 border border-gray-200 dark:border-[#2d2d2d] rounded-xl shadow-md p-6 transition-colors">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-700 dark:text-gray-400">
-                  Conferidos
-                </p>
-                <p className="text-3xl font-semibold text-blue-600 dark:text-blue-400 mt-2 tracking-tight">
-                  {stats.conferidos}
-                </p>
-              </div>
-              <div className="bg-blue-100/70 dark:bg-blue-900/40 p-3 rounded-full">
-                <CheckCircle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filtros */}
-      <div className="bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#2d2d2d] rounded-lg p-4 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Buscar Patrimônio
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                value={buscaLocal}
-                onChange={(e) => setBuscaLocal(e.target.value)}
-                placeholder="Nome ou número de série..."
-                className="w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-[#2d2d2d] rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Filtrar por Situação
-            </label>
-            <select
-              value={filtroSituacao}
-              onChange={(e) => setFiltroSituacao(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-[#2d2d2d] rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        {podeEditar && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              disabled={gravando.size > 0}
+              onClick={() => setJanela('cancelar')}
             >
-              <option value="todos">Todos</option>
-              <option value="encontrado">Encontrado</option>
-              <option value="nao_encontrado">Não Encontrado</option>
-              <option value="divergencia">Divergência</option>
-              <option value="conferido">Conferido</option>
-            </select>
+              Cancelar inventário
+            </Button>
+            <Button
+              className="min-h-11"
+              disabled={gravando.size > 0}
+              onClick={() => setJanela('finalizar')}
+            >
+              Finalizar
+            </Button>
           </div>
-        </div>
-      </div>
-
-      {/* Lista de Itens */}
-      <div className="bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-[#2d2d2d] rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-[#2d2d2d]">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-            Itens do Inventário ({itensFiltrados.length})
-          </h2>
-        </div>
-
-        {itensFiltrados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <Package className="w-12 h-12 text-gray-400 mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">
-              Nenhum item encontrado
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200 dark:divide-[#2d2d2d]">
-            {itensFiltrados.map((item) => {
-              const Icon = getSituacaoIcon(item.situacao);
-              const isEditing = editingItemId === item.id;
-
-              return (
-                <div
-                  key={item.id}
-                  className={`p-6 transition-colors ${
-                    isEditing
-                      ? 'bg-blue-50/70 dark:bg-blue-900/20 border-l-4 border-blue-600/60'
-                      : 'hover:bg-gray-100 dark:hover:bg-[#333333]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                          {item.patrimonio?.nome || 'N/A'}
-                        </h3>
-                        <Icon
-                          className={`w-5 h-5 ${getSituacaoColor(item.situacao)}`}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mb-4">
-                        <div>
-                          <p className="text-gray-500 dark:text-gray-400">
-                            Número de Série
-                          </p>
-                          <p className="font-medium text-gray-900 dark:text-gray-100">
-                            {item.patrimonio?.numero_serie || '-'}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-gray-500 dark:text-gray-400">
-                            Situação
-                          </p>
-                          <p
-                            className={`font-medium ${getSituacaoColor(item.situacao)}`}
-                          >
-                            {getSituacaoLabel(item.situacao)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-gray-500 dark:text-gray-400">
-                            Data Conferência
-                          </p>
-                          <p className="font-medium text-gray-900 dark:text-gray-100">
-                            {item.data_conferencia
-                              ? new Date(
-                                  item.data_conferencia,
-                                ).toLocaleDateString('pt-BR')
-                              : '-'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {isEditing ? (
-                        <div className="space-y-4">
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                              Situação
-                            </label>
-                            <select
-                              value={editingSituacao}
-                              onChange={(e) =>
-                                setEditingSituacao(
-                                  e.target.value as SituacaoItem,
-                                )
-                              }
-                              className="w-full px-3 py-2 border border-gray-300 dark:border-[#2d2d2d] rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            >
-                              <option value="">Selecione...</option>
-                              <option value="encontrado">Encontrado</option>
-                              <option value="nao_encontrado">
-                                Não Encontrado
-                              </option>
-                              <option value="divergencia">Divergência</option>
-                              <option value="conferido">Conferido</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                              Observações
-                            </label>
-                            <textarea
-                              value={editingObservacoes}
-                              onChange={(e) =>
-                                setEditingObservacoes(e.target.value)
-                              }
-                              rows={3}
-                              className="w-full px-3 py-2 border border-gray-300 dark:border-[#2d2d2d] rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                              placeholder="Adicione observações sobre este item..."
-                            />
-                          </div>
-
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleSaveItem(item.id)}
-                              disabled={
-                                !editingSituacao || savingItemId === item.id
-                              }
-                              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg 
-               hover:bg-blue-700 transition-colors disabled:opacity-50"
-                            >
-                              {savingItemId === item.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Save className="w-4 h-4" />
-                              )}
-                              Salvar
-                            </button>
-
-                            <button
-                              onClick={handleCancelEdit}
-                              disabled={savingItemId === item.id}
-                              className="px-4 py-2 rounded-lg transition-colors
-               bg-red-100 dark:bg-red-900/30 
-               text-red-700 dark:text-red-300
-               hover:bg-red-200 dark:hover:bg-red-900/50 
-               disabled:opacity-50"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {item.observacoes && (
-                            <div className="mt-2">
-                              <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Observações:
-                              </p>
-                              <p className="text-sm text-gray-900 dark:text-gray-100">
-                                {item.observacoes}
-                              </p>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-
-                    {!isEditing &&
-                      canEdit &&
-                      inventario.status === 'em_andamento' && (
-                        <button
-                          onClick={() => handleEditItem(item)}
-                          className="ml-4 p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors"
-                          title="Editar"
-                        >
-                          <FileText className="w-5 h-5" />
-                        </button>
-                      )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          
         )}
-      </div>
+      </header>
 
-      {/* Modal Finalizar */}
-      {showFinalizarModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <section
+        aria-label="Andamento"
+        className="space-y-3 rounded-xl border border-borda bg-surface p-4"
+      >
+        <p className="text-sm font-medium text-conteudo-heading">
+          {numeros.total_itens} {plural(numeros.total_itens, 'item', 'itens')} · {respondidos} com
+          resposta
+        </p>
+        <div
+          role="progressbar"
+          aria-label="Itens com resposta"
+          aria-valuemin={0}
+          aria-valuemax={numeros.total_itens}
+          aria-valuenow={respondidos}
+          className="h-2 overflow-hidden rounded-full bg-surface-elevated"
+        >
           <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => !finalizing && setShowFinalizarModal(false)}
+            className="h-full rounded-full bg-action transition-[width]"
+            style={{ width: `${(respondidos / (numeros.total_itens || 1)) * 100}%` }}
           />
-          <div className="relative bg-white dark:bg-[#1e1e1e] rounded-lg p-6 max-w-md w-full mx-4 shadow-xl">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
-              Finalizar Inventário
-            </h3>
-
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Observações Finais (opcional)
-              </label>
-              <textarea
-                value={observacoesFinais}
-                onChange={(e) => setObservacoesFinais(e.target.value)}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-300 dark:border-[#2d2d2d] rounded-lg bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Adicione observações sobre o inventário..."
-              />
+        </div>
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {[
+            ['Encontrados', numeros.encontrados],
+            ['Não encontrados', numeros.nao_encontrados],
+            ['Divergências', numeros.divergencias],
+            ['Conferidos', numeros.conferidos],
+            ['Pendentes', numeros.pendentes],
+          ].map(([rotulo, valor]) => (
+            <div key={rotulo} className="flex gap-1.5">
+              <dt className="text-conteudo-muted">{rotulo}</dt>
+              <dd className="font-semibold text-conteudo-heading">{valor}</dd>
             </div>
+          ))}
+        </dl>
+      </section>
 
-            {stats && stats.pendentes > 0 && (
-              <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                  <strong>Atenção:</strong> Existem {stats.pendentes} itens
-                  ainda não conferidos.
-                </p>
-              </div>
-            )}
-
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setShowFinalizarModal(false)}
-                disabled={finalizing}
-                className="px-4 py-2 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleFinalizar}
-                disabled={finalizing}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-2"
-              >
-                {finalizing && <Loader2 className="w-4 h-4 animate-spin" />}
-                Finalizar
-              </button>
-            </div>
-          </div>
+      {naoGravados.length > 0 && (
+        <div data-falhas>
+          <Alert variant="danger" title="Não gravou. Marque de novo:">
+            <ul>
+              {naoGravados.map((i) => (
+                <li key={i.id} className="break-words">
+                  {nomeDoBem(i)}
+                </li>
+              ))}
+            </ul>
+          </Alert>
         </div>
       )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form role="search" className="flex-1" onSubmit={lerEtiqueta}>
+          <Input
+            ref={campo}
+            type="search"
+            label="Ler etiqueta ou buscar"
+            placeholder="ID, nome ou série"
+            enterKeyHint="search"
+            autoComplete="off"
+            className="min-h-11"
+            value={busca}
+            onChange={(e) => buscar(e.target.value)}
+          />
+        </form>
+        <div className="sm:w-56">
+          <SelectMenu
+            label="Situação"
+            className="min-h-11"
+            value={situacao}
+            options={SITUACOES}
+            onChange={(v) => filtrar(v as Recorte['situacao'])}
+          />
+        </div>
+      </div>
+
+      {foraDaSessao !== null && (
+        <Alert variant="warning">O bem {foraDaSessao} não está neste inventário.</Alert>
+      )}
+
+      <section aria-label="Itens do inventário" className="space-y-3">
+        <h2 className="text-base font-semibold text-conteudo-heading">Itens ({visiveis.length})</h2>
+        <ul className="space-y-3">
+          {visiveis.map((item) => (
+            <ItemDaConferencia
+              key={item.id}
+              item={item}
+              podeEditar={podeEditar}
+              gravando={gravando.has(item.id)}
+              rascunho={rascunhos[item.id]}
+              aoMarcar={aoMarcar}
+              aoRascunhar={aoRascunhar}
+              aoSalvarObservacao={aoSalvarObservacao}
+            />
+          ))}
+        </ul>
+        {lidoComDivergencia && (
+          <Button variant="secondary" fullWidth className="min-h-11" onClick={avancar}>
+            Próximo
+          </Button>
+        )}
+        {itens.length === 0 ? (
+          <p className="py-8 text-center text-sm text-conteudo-muted">
+            Este inventário não tem itens.
+          </p>
+        ) : (
+          visiveis.length === 0 &&
+          foraDaSessao === null && (
+            <div className="space-y-3 py-8 text-center text-sm text-conteudo-muted">
+              <p>Nenhum item com esta busca ou situação.</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSituacao('todos');
+                  avancar();
+                }}
+              >
+                Limpar
+              </Button>
+            </div>
+          )
+        )}
+      </section>
+
+      <ConfirmDialog
+        aberto={janela === 'finalizar'}
+        titulo="Finalizar inventário?"
+        rotuloConfirmar="Finalizar inventário"
+        rotuloCancelar="Voltar"
+        ocupado={ocupado}
+        aoConfirmar={encerrar}
+        aoFechar={() => setJanela(null)}
+      >
+        <p>Depois de finalizado, os itens não podem mais ser alterados.</p>
+        {numeros.pendentes > 0 && (
+          <Alert variant="warning" live={false}>
+            {numeros.pendentes}{' '}
+            {plural(
+              numeros.pendentes,
+              'item ainda está pendente.',
+              'itens ainda estão pendentes.',
+            )}
+          </Alert>
+        )}
+        {naoSalvos.length > 0 && (
+          <Alert variant="warning" live={false} title="Observação escrita e não salva em:">
+            <ul>
+              {naoSalvos.map((i) => (
+                <li key={i.id} className="break-words">
+                  {nomeDoBem(i)}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        <Textarea
+          label="Observação final (opcional)"
+          rows={3}
+          value={observacaoFinal}
+          onChange={(e) => setObservacaoFinal(e.target.value)}
+        />
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        aberto={janela === 'cancelar'}
+        titulo="Cancelar inventário?"
+        rotuloConfirmar="Cancelar inventário"
+        rotuloCancelar="Voltar"
+        perigo
+        ocupado={ocupado}
+        aoConfirmar={encerrar}
+        aoFechar={() => setJanela(null)}
+      >
+        <p>A conferência é encerrada e não pode ser reaberta.</p>
+      </ConfirmDialog>
     </div>
   );
-};
-
-export default InventarioConferencia;
+}

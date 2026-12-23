@@ -1,10 +1,11 @@
 import { act, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { montar } from '../../test/montar';
 import { AuthContext } from '../../context/AuthContext';
 import { ThemeProvider } from '../../context/ThemeContext';
 import { gruposDoMenu } from '../../lib/navegacao';
+import { AppLayout } from './AppLayout';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
@@ -56,6 +57,21 @@ beforeEach(() => {
 afterEach(() => {
   desmontar();
   desmontar = () => {};
+});
+
+it('trocar de página volta ao topo; mudar só a busca do endereço, não', async () => {
+  let ir!: (para: string) => void;
+  function Tela() {
+    ir = useNavigate();
+    return <AppLayout />;
+  }
+  const caixa = await desenhar(<Tela />);
+  const main = caixa.querySelector('main')!;
+  main.scrollTop = 300;
+  await act(async () => ir('/dashboard?filtro=1'));
+  expect(main.scrollTop).toBe(300);
+  await act(async () => ir('/patrimonios'));
+  expect(main.scrollTop).toBe(0);
 });
 
 describe('itens do menu', () => {

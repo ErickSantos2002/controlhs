@@ -27,6 +27,7 @@ const MIGRADOS: string[] = [
   'components/layout/MolduraDeEntrada.tsx',
   'pages/AuthCallback.tsx',
   'pages/Bloqueio.tsx',
+  'pages/InventarioConferencia.tsx',
   'pages/Login.tsx',
   'pages/NotFound.tsx',
 ];

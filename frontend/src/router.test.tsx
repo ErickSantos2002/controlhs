@@ -77,13 +77,18 @@ describe('rotas', () => {
     '/transferencias',
     '/baixas',
     '/inventarios',
-    '/inventarios/1/conferencia',
     '/cadastros',
     '/logs',
   ])('%s está na moldura das telas antigas', async (endereco) => {
     const caixa = await abrir(endereco, 'Administrador');
     const moldura = caixa.querySelector('main [data-tela-antiga]');
     expect(moldura?.textContent).toContain('pagina');
+  });
+
+  it('a conferência já é do visual novo, fora da moldura', async () => {
+    const caixa = await abrir('/inventarios/1/conferencia', 'Administrador');
+    expect(caixa.querySelector('main')!.textContent).toContain('pagina');
+    expect(caixa.querySelector('[data-tela-antiga]')).toBeNull();
   });
 
   it('a raiz leva ao dashboard', async () => {
