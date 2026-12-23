@@ -17,13 +17,15 @@ interface e commit em **português do Brasil**.
   (`/login`, `/me`, `/patrimonios/`...), montadas em `backend/app/main.py`.
 - `frontend/src/`: toda chamada à API passa por `services/controlapi.ts` (põe o token e manda
   para o login em caso de 401). Estado em `context/`, aninhados em `main.tsx`:
-  Theme → Auth → Patrimonios → Transferencias → Baixas → Cadastros → Inventario → Dashboard →
-  Logs. Bens, categorias, setores e usuários vêm de `usePatrimonios()`, que as telas
+  Theme → Auth → Patrimonios → Transferencias → Baixas → Cadastros → Inventario → Logs. Bens, categorias, setores e usuários vêm de `usePatrimonios()`, que as telas
   compartilham; carga nova usa `hooks/useCarga.ts` (falha com dado na tela só avisa).
 - Lista nova: `components/BarraDeFiltros.tsx`, `components/PecasDaLista.tsx` e
   `hooks/useListaNoEndereco.ts` (filtro, ordem e página no endereço); regras em `lib/`
   (modelo: `pages/Transferencias.tsx` e `lib/transferencias.ts`). Aprovar e rejeitar:
   `components/DecisaoModal.tsx`. Uma janela por vez: as do kit fecham juntas com Esc.
+- Dashboard: sem contexto próprio; contas em `lib/painel.ts` e pendências por perfil em
+  `lib/pendencias.ts`, que conta com o mesmo filtro da lista que o link abre. Mudou quem aprova
+  ou efetiva, muda lá também. Gráfico novo: `components/painel/Barras.tsx` (sem biblioteca).
 - Visual: design system da HS. `src/design-system/` é **cópia do HelpHS, não se edita aqui**
   (origem em `VERSION.md`); kit em `components/ui/`, casca em `components/layout/`, menu em
   `lib/navegacao.ts`.

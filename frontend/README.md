@@ -79,7 +79,6 @@ O **ControlHS** é uma aplicação frontend desenvolvida em React + TypeScript q
 - **API Backend**: FastAPI (repositório separado)
 
 ### Bibliotecas Auxiliares
-- **[Recharts](https://recharts.org/)** - Gráficos e visualizações
 - **[jsPDF](https://github.com/parallax/jsPDF)** + **jsPDF-AutoTable** - Geração de PDFs
 - **[XLSX](https://sheetjs.com/)** - Exportação para Excel
 - **[Lucide React](https://lucide.dev/)** - Ícones modernos
@@ -182,7 +181,6 @@ controlhs/
 │   │   ├── ThemeContext.tsx        # Dark/light mode
 │   │   ├── PatrimoniosContext.tsx  # Estado de patrimônios
 │   │   ├── TransferenciasContext.tsx # Estado de transferências
-│   │   ├── DashboardContext.tsx    # Métricas do dashboard
 │   │   └── CadastrosContext.tsx    # Usuários, setores, categorias
 │   │
 │   ├── hooks/             # Custom hooks
@@ -273,9 +271,7 @@ A aplicação usa múltiplos contextos organizados por domínio:
     <TransferenciasProvider>
       <PatrimoniosProvider>
         <CadastrosProvider>
-          <DashboardProvider>
-            <App />
-          </DashboardProvider>
+          <App />
         </CadastrosProvider>
       </PatrimoniosProvider>
     </TransferenciasProvider>
