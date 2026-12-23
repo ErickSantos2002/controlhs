@@ -128,12 +128,14 @@ VITE_API_URL=https://authapicontrolhs.healthsafetytech.com
 ### 4. Inicie o servidor de desenvolvimento
 
 ```bash
-npm run dev
-# ou
-yarn dev
+npm run dev:simulado
 ```
 
-A aplicação estará disponível em: **http://localhost:5173**
+A aplicação estará disponível em: **http://localhost:5174**, com uma API de mentira
+(`simulado/`) que não grava nada. Usuários: `admin`, `gerente`, `gestor` e `usuario`, com
+qualquer senha (`errada` simula o erro).
+
+> **Cuidado**: `npm run dev` (porta 5173) usa a **API de produção**, com dados reais.
 
 ### 5. Build para produção
 
@@ -166,12 +168,14 @@ controlhs/
 │   │
 │   ├── components/         # Componentes reutilizáveis
 │   │   ├── cadastros/     # Modais de cadastro (usuários, setores, categorias)
-│   │   ├── Header.tsx     # Cabeçalho com menu de usuário
-│   │   ├── Sidebar.tsx    # Menu lateral de navegação
+│   │   ├── layout/        # Casca: menu, topo, moldura do login, TelaAntiga
+│   │   ├── ui/            # Kit do design system (botão, campo, aviso, janela)
 │   │   ├── ProtectedRoute.tsx  # Guard de autenticação
 │   │   ├── Patrimonio*.tsx     # Componentes de patrimônios
 │   │   ├── Transferencia*.tsx  # Componentes de transferências
 │   │   └── Anexo*.tsx         # Componentes de anexos
+│   │
+│   ├── design-system/     # Cópia do HelpHS: não editar aqui
 │   │
 │   ├── context/           # Contextos globais (estado)
 │   │   ├── AuthContext.tsx         # Autenticação e sessão
@@ -360,17 +364,18 @@ services:
 
 ## 🧪 Testes
 
-> **Nota**: Framework de testes ainda não está configurado.
-
-Para adicionar testes ao projeto, recomendamos:
-
 ```bash
-# Instalar Vitest + Testing Library
-npm install -D vitest @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom
-
-# Executar testes
-npm run test
+npm test   # Vitest + jsdom
 ```
+
+## 🎨 Design system
+
+O visual segue o design system da Health & Safety, e as telas estão migrando uma a uma:
+
+- `src/design-system/` é cópia do HelpHS (origem em `VERSION.md`) e não se edita aqui.
+- Tela ainda não migrada fica dentro de `TelaAntiga`, no `router.tsx`.
+- Ao migrar, a tela sai de `TelaAntiga` e entra na lista `MIGRADOS` de
+  `src/test/padroes.test.ts`, que confere os padrões visuais.
 
 ## 🤝 Como Contribuir
 

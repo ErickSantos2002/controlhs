@@ -18,6 +18,9 @@ interface e commit em **português do Brasil**.
 - `frontend/src/`: toda chamada à API passa por `services/controlapi.ts` (põe o token e manda
   para o login em caso de 401). Estado em `context/`, aninhados em `main.tsx`:
   Theme → Auth → Transferencias → Patrimonios → Cadastros → Dashboard.
+- Visual: design system da HS. `src/design-system/` é **cópia do HelpHS, não se edita aqui**
+  (origem em `VERSION.md`); kit em `components/ui/`, casca em `components/layout/`, menu em
+  `lib/navegacao.ts`.
 - Docs longos: `backend/README.md`, `backend/DEPLOY.md`, `frontend/README.md`.
 
 ## Rodar
@@ -26,7 +29,9 @@ Comandos rodam **de dentro** da pasta da parte.
 
 - frontend: `cd frontend && npm ci && npm run dev` (5173) / `npm run build`.
   **Armadilha:** o proxy do `vite.config.ts` aponta para a **API de produção**: dev local
-  mexe em dado real.
+  mexe em dado real. Para ver tela, use `npm run dev:simulado` (localhost:5174): API de
+  mentira (`frontend/simulado/`), sem gravar nada. Usuários `admin`, `gerente`, `gestor`,
+  `usuario`, com qualquer senha (`errada` simula o erro).
 - backend: `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload`.
   O `Settings` (`app/core/config.py`) lê `.env` do diretório atual e exige `DATABASE_URL` e
   `SECRET_KEY`. Não há `.env` local neste repo; nunca copiar o de produção.
@@ -92,6 +97,13 @@ já foram aplicadas. `backend/migration_baixas_aprovacao.sql` é da época anter
   `/{id}/rejeitar` → `/{id}/efetivar`.
 - Anexos em `uploads/anexos/`, limite de 10 MB (middleware `LimitUploadSize`).
   CORS em `settings.CORS_ORIGINS`.
+
+## Redesign em andamento
+
+Tela por tela (`docs/superpowers/specs/2026-12-23-redesign-design-system-design.md`). Tela não
+migrada fica dentro de `TelaAntiga`, no `router.tsx`. Ao migrar, ela sai de lá e entra em
+`MIGRADOS` (`src/test/padroes.test.ts`), que proíbe cor fixa, `dark:`, texto abaixo de 12px e
+`window.confirm`/`prompt`/`alert`.
 
 ## Regras transversais
 
