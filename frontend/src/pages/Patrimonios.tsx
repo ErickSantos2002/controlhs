@@ -60,6 +60,10 @@ const PERSONALIZADOS: { value: FiltroEspecial; label: string }[] = [
   { value: 'em_alta', label: 'Com alto valor residual' },
 ];
 
+// Dez colunas não cabem com o respiro do kit (`px-4`), e o `cn` dele não troca
+// classe repetida: daí o `!`. Ações ficam presas à direita quando a tabela rola.
+const FIXA = 'sticky right-0 bg-surface';
+
 const COLUNAS: { rotulo: string; campo?: CampoDeOrdem; classe?: string }[] = [
   { rotulo: 'ID', campo: 'id' },
   { rotulo: 'Nome', campo: 'nome' },
@@ -70,7 +74,7 @@ const COLUNAS: { rotulo: string; campo?: CampoDeOrdem; classe?: string }[] = [
   { rotulo: 'Valor atual', campo: 'valor_atual', classe: 'text-right' },
   { rotulo: 'Depreciação', classe: 'text-right' },
   { rotulo: 'Status' },
-  { rotulo: 'Ações', classe: 'text-right' },
+  { rotulo: 'Ações', classe: `text-right ${FIXA}` },
 ];
 
 /** `nome` ou `-nome` no endereço. Sem nada, pelo ID. */
@@ -331,14 +335,14 @@ export default function Patrimonios() {
                 : 'Nenhum patrimônio para mostrar.'}
             </p>
           ) : (
-            <Card padding="none">
+            <Card padding="none" className="overflow-hidden">
               <Table>
                 <TableHead>
                   <tr>
                     {COLUNAS.map((c) => (
                       <TableHeaderCell
                         key={c.rotulo}
-                        className={`px-3 ${c.classe ?? ''}`}
+                        className={`!px-2 !tracking-normal ${c.classe ?? ''}`}
                         sortable={!!c.campo}
                         sorted={c.campo === campo ? direcao : null}
                         onSort={() =>
@@ -355,13 +359,13 @@ export default function Patrimonios() {
                     // Sem `clickable`: o teclado entra pelo link do nome.
                     <TableRow
                       key={bem.id}
-                      className="cursor-pointer hover:bg-surface-elevated"
+                      className="group cursor-pointer hover:bg-surface-elevated"
                       onClick={() => abrirBem(bem)}
                     >
-                      <TableCell muted className="px-3 tabular-nums">
+                      <TableCell muted className="!px-2 tabular-nums">
                         {mostrarIdDoBem(bem.id)}
                       </TableCell>
-                      <TableCell className="min-w-48 px-3">
+                      <TableCell className="min-w-36 !px-2">
                         <Link
                           to={`/patrimonios/${bem.id}`}
                           state={{ lista: pathname + search }}
@@ -376,28 +380,30 @@ export default function Patrimonios() {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="px-3">
+                      <TableCell className="!px-2">
                         {nomes.categoria.get(bem.categoria_id ?? 0) ?? '—'}
                       </TableCell>
-                      <TableCell className="px-3">
+                      <TableCell className="!px-2">
                         {nomes.pessoa.get(bem.responsavel_id ?? 0) ?? '—'}
                       </TableCell>
-                      <TableCell className="px-3">
+                      <TableCell className="!px-2">
                         {nomes.setor.get(bem.setor_id ?? 0) ?? '—'}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap px-3 tabular-nums">
+                      <TableCell className="whitespace-nowrap !px-2 tabular-nums">
                         {dataPura(bem.data_aquisicao)}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap px-3 text-right tabular-nums">
+                      <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
                         {emReais(bem.valor_atual)}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap px-3 text-right tabular-nums">
+                      <TableCell className="whitespace-nowrap !px-2 text-right tabular-nums">
                         {emReais(depreciacaoDe(bem))}
                       </TableCell>
-                      <TableCell className="px-3">
+                      <TableCell className="!px-2">
                         <SeloDeStatus dominio="patrimonio" status={bem.status ?? 'ativo'} />
                       </TableCell>
-                      <TableCell className="px-3" onClick={(e) => e.stopPropagation()}>
+                      <TableCell
+                        className={`!px-2 ${FIXA} transition-colors group-hover:bg-surface-elevated`}
+                        onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end">
                           <Acao
                             rotulo={`Etiqueta de ${bem.nome}`}
@@ -475,7 +481,7 @@ function Acao({
       aria-label={rotulo}
       title={rotulo}
       onClick={aoClicar}
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-conteudo-muted transition-colors hover:bg-surface hover:text-conteudo-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-conteudo-muted transition-colors hover:bg-surface sm:h-8 sm:w-8 hover:text-conteudo-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
     >
       {icone}
     </button>
