@@ -1,11 +1,11 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
 import './styles/index.css'; // Importa o Tailwind e estilos globais
 import AppRoutes from './router';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import CentralButton from './components/CentralButton';
+import { Avisos } from './components/ui';
 
 // Rotas onde o layout (Header/Sidebar) não deve aparecer (ex: login)
 const noLayoutRoutes = ['/login', '/auth/callback'];
@@ -19,29 +19,7 @@ const App: React.FC = () => {
     return (
       <>
         <AppRoutes />
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 4000,
-            style: {
-              background: 'var(--toast-bg)',
-              color: 'var(--toast-color)',
-              border: '1px solid var(--toast-border)',
-            },
-            success: {
-              iconTheme: {
-                primary: '#10b981',
-                secondary: '#fff',
-              },
-            },
-            error: {
-              iconTheme: {
-                primary: '#ef4444',
-                secondary: '#fff',
-              },
-            },
-          }}
-        />
+        <Avisos />
       </>
     );
   }
@@ -61,29 +39,7 @@ const App: React.FC = () => {
       {/* Botão Flutuante Central HS */}
       <CentralButton />
 
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 4000,
-          style: {
-            background: 'var(--toast-bg)',
-            color: 'var(--toast-color)',
-            border: '1px solid var(--toast-border)',
-          },
-          success: {
-            iconTheme: {
-              primary: '#10b981',
-              secondary: '#fff',
-            },
-          },
-          error: {
-            iconTheme: {
-              primary: '#ef4444',
-              secondary: '#fff',
-            },
-          },
-        }}
-      />
+      <Avisos />
     </>
   );
 };
