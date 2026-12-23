@@ -44,7 +44,7 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         >
-          <Route path="/dashboard" element={antiga('dashboard', <Dashboard />)} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/patrimonios" element={<Patrimonios />} />
           <Route path="/patrimonios/:id" element={<PatrimonioPagina />} />
           <Route path="/transferencias" element={<Transferencias />} />

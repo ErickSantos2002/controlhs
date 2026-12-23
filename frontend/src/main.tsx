@@ -7,7 +7,6 @@ import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { DashboardProvider } from './context/DashboardContext';
 import { TransferenciasProvider } from './context/TransferenciasContext';
 import { PatrimoniosProvider } from './context/PatrimoniosContext';
 import { BaixasProvider } from './context/BaixasContext';
@@ -27,9 +26,7 @@ function ProvedoresDeDados({ children }: { children: ReactNode }) {
         <BaixasProvider>
           <CadastrosProvider>
             <InventarioProvider>
-              <DashboardProvider>
-                <LogsProvider>{children}</LogsProvider>
-              </DashboardProvider>
+              <LogsProvider>{children}</LogsProvider>
             </InventarioProvider>
           </CadastrosProvider>
         </BaixasProvider>

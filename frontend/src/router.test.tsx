@@ -73,7 +73,6 @@ describe('rotas', () => {
   });
 
   it.each([
-    '/dashboard',
     '/inventarios',
     '/cadastros',
     '/logs',
@@ -84,6 +83,7 @@ describe('rotas', () => {
   });
 
   it.each([
+    '/dashboard',
     '/inventarios/1/conferencia',
     '/patrimonios',
     '/patrimonios/1',
