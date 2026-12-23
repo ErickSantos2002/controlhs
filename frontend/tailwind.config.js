@@ -15,15 +15,6 @@ const rampa = (prefixo, degraus) =>
 module.exports = {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
-  // Também das telas não migradas; sai com as cores antigas.
-  safelist: [
-    "bg-white",
-    "bg-red-500",
-    "bg-blue-500",
-    "dark:bg-darkGray",
-    "dark:text-lightGray",
-    "dark:hover:bg-accentGray",
-  ],
   theme: {
     extend: {
       colors: {
@@ -90,11 +81,6 @@ module.exports = {
         danger:  { DEFAULT: tk("--color-danger-500"),  ...rampa("--color-danger-",  [50, 100, 400, 500, 600, 700]) },
         warning: { DEFAULT: tk("--color-warning-500"), ...rampa("--color-warning-", [50, 100, 400, 500, 600, 700, 800]) },
         info:    { DEFAULT: tk("--color-info-500"),    ...rampa("--color-info-",    [50, 100, 400, 500, 600, 700]) },
-        // Cores das telas ainda não migradas. Saem na etapa 8 do redesign.
-        darkGray: "#121212",
-        mediumGray: "#2a2a2a",
-        lightGray: "#d1d1d1",
-        accentGray: "#3a3a3a",
       },
       fontFamily: {
         sans: ["var(--font-sans)"],

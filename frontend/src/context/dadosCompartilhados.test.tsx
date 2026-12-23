@@ -24,7 +24,6 @@ vi.mock('../services/controlapi', () =>
       'createBaixa',
       'aprovarBaixa',
       'rejeitarBaixa',
-      'createLog',
     ].map((n) => [n, vi.fn()]),
   ),
 );
@@ -201,7 +200,6 @@ describe('dados compartilhados', () => {
       await baixas.createBaixa({ patrimonio_id: 1, tipo: 'perda', motivo: 'x' } as never);
       await transf.createTransferencia({ patrimonio_id: 1 } as never);
     });
-    expect(api.createLog).not.toHaveBeenCalled();
     expect(baixas.baixas.map((b) => b.id)).toContain(9);
     expect(transf.transferencias.map((t) => t.id)).toContain(10);
   });

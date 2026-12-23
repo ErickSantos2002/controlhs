@@ -40,20 +40,6 @@ export interface BaixaCreate {
   aprovado_por?: number;
 }
 
-/**
- * Interface para aprovar baixa
- */
-export interface BaixaAprovar {
-  observacoes?: string;
-}
-
-/**
- * Interface para rejeitar baixa
- */
-export interface BaixaRejeitar {
-  motivo_rejeicao: string;
-}
-
 // ========================================
 // ENUMS E TYPES
 // ========================================

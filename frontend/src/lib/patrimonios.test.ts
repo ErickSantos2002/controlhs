@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { codigoDoBem } from './conferencia';
 import type { Patrimonio } from '../types/patrimonios.types';
+import { escreverNoEndereco, lerDoEndereco } from './filtros';
 import {
-  escreverFiltros,
   filtrosPadrao,
-  lerFiltros,
   ordenarBens,
   recortarBens,
   totalizar,
+  travadosPara,
+  VALIDOS_BENS,
   type FiltrosDeBens,
+  type Pessoa,
 } from './patrimonios';
 
 const adm = { id: 1, role: 'Administrador', setorId: '2' };
@@ -16,6 +18,10 @@ const gestor = { id: 3, role: 'Gestor', setorId: '2' };
 const comum = { id: 4, role: 'Usuário', setorId: '2' };
 const tudo = filtrosPadrao(adm);
 const q = (s: string) => new URLSearchParams(s);
+// Como a tela lê e escreve o endereço, por `useListaNoEndereco`.
+const lerFiltros = (endereco: URLSearchParams, p: Pessoa) =>
+  lerDoEndereco(endereco, filtrosPadrao(p), VALIDOS_BENS, travadosPara(p.role));
+const escreverFiltros = (f: FiltrosDeBens, p: Pessoa) => escreverNoEndereco(f, filtrosPadrao(p));
 
 const bem = (id: number, resto: Partial<Patrimonio> = {}): Patrimonio => ({
   id,

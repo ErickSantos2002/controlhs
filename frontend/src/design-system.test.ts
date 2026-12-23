@@ -22,7 +22,7 @@ function arquivosDeEstilo(dir: string): string[] {
 
 async function gerar(classes: string) {
   const r = await postcss([
-    tailwindcss({ ...config, safelist: [], content: [{ raw: classes }] }),
+    tailwindcss({ ...config, content: [{ raw: classes }] }),
   ]).process('@tailwind utilities', { from: undefined });
   return r.css;
 }
@@ -34,13 +34,6 @@ describe('tokens no Tailwind', () => {
       'color-mix(in srgb, var(--action) calc(0.1 * 100%), transparent)',
     );
   });
-
-  it.each(['bg-darkGray', 'bg-mediumGray', 'text-lightGray', 'border-accentGray'])(
-    '%s segue valendo para as telas não migradas',
-    async (classe) => {
-      expect(await gerar(classe)).toContain(`.${classe}`);
-    },
-  );
 });
 
 describe('CSS do sistema', () => {

@@ -105,15 +105,6 @@ export function setAuthToken(token: string) {
   api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 }
 
-// Função para remover o token no logout
-export function removeAuthToken() {
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('id');
-  localStorage.removeItem('username');
-  localStorage.removeItem('role');
-  delete api.defaults.headers.common['Authorization'];
-}
-
 // ========================================
 // 👤 USERS
 // ========================================
@@ -228,18 +219,6 @@ export async function createTransferencia(payload: any) {
   return data;
 }
 
-// Obter uma transferência específica
-export async function getTransferencia(id: number | string) {
-  const { data } = await api.get(`/transferencias/${id}`);
-  return data;
-}
-
-// Atualizar transferência (uso geral - prefira usar os endpoints específicos)
-export async function updateTransferencia(id: number | string, payload: any) {
-  const { data } = await api.put(`/transferencias/${id}`, payload);
-  return data;
-}
-
 // Excluir transferência
 export async function deleteTransferencia(id: number | string) {
   const { data } = await api.delete(`/transferencias/${id}`);
@@ -320,11 +299,6 @@ export async function createBaixa(payload: any) {
   return data;
 }
 
-export async function updateBaixa(id: number, payload: any) {
-  const { data } = await api.put(`/baixas/${id}`, payload);
-  return data;
-}
-
 export async function aprovarBaixa(id: number, payload: any) {
   const { data } = await api.post(`/baixas/${id}/aprovar`, payload);
   return data;
@@ -394,43 +368,6 @@ export async function deleteInventario(id: number) {
 }
 
 /**
- * Lista todos os itens de uma sessão de inventário
- * @param inventarioId - ID do inventário
- * @param situacaoFilter - Filtrar por situação (encontrado | nao_encontrado | divergencia | conferido)
- * @returns Lista de itens
- */
-export async function listItensInventario(inventarioId: number, situacaoFilter?: string) {
-  const params: any = {};
-  if (situacaoFilter) params.situacao_filter = situacaoFilter;
-
-  const { data } = await api.get(`/inventarios/${inventarioId}/itens`, { params });
-  return data;
-}
-
-/**
- * Adiciona um único patrimônio à sessão de inventário
- * @param inventarioId - ID do inventário
- * @param payload - Dados do item
- * @returns Item criado
- */
-export async function adicionarItemInventario(inventarioId: number, payload: any) {
-  const { data } = await api.post(`/inventarios/${inventarioId}/itens`, payload);
-  return data;
-}
-
-/**
- * Adiciona múltiplos patrimônios de uma vez ao inventário
- * Útil para iniciar um inventário com base em filtros
- * @param inventarioId - ID do inventário
- * @param payload - Lista de IDs de patrimônios
- * @returns Lista de itens criados
- */
-export async function adicionarItensBulkInventario(inventarioId: number, payload: any) {
-  const { data } = await api.post(`/inventarios/${inventarioId}/itens/bulk`, payload);
-  return data;
-}
-
-/**
  * Atualiza um item do inventário (usado para marcar como conferido)
  * Registra automaticamente quem conferiu e quando
  * @param inventarioId - ID do inventário
@@ -445,15 +382,6 @@ export async function atualizarItemInventario(
 ) {
   const { data } = await api.put(`/inventarios/${inventarioId}/itens/${itemId}`, payload);
   return data;
-}
-
-/**
- * Remove um item do inventário
- * @param inventarioId - ID do inventário
- * @param itemId - ID do item
- */
-export async function removerItemInventario(inventarioId: number, itemId: number) {
-  await api.delete(`/inventarios/${inventarioId}/itens/${itemId}`);
 }
 
 /**
@@ -509,17 +437,6 @@ export async function uploadAnexo(formData: FormData) {
   const { data } = await api.post('/anexos/', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-  return data;
-}
-
-/**
- * Obtém informações de um anexo específico
- * 
- * @param id - ID do anexo
- * @returns Dados do anexo
- */
-export async function getAnexo(id: number) {
-  const { data } = await api.get(`/anexos/${id}`);
   return data;
 }
 

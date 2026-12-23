@@ -73,13 +73,6 @@ export interface InventarioComItens extends Inventario {
   itens: ItemInventario[];
 }
 
-/**
- * Payload para finalizar inventário
- */
-export interface InventarioFinalizar {
-  observacoes_finais?: string | null;
-}
-
 // ========================================
 // ITENS DO INVENTÁRIO
 // ========================================
@@ -108,22 +101,6 @@ export interface ItemInventario {
   criado_em: string;
   atualizado_em: string;
   patrimonio?: PatrimonioSimples | null; // Objeto patrimônio já vem da API
-}
-
-/**
- * Payload para adicionar um item ao inventário
- */
-export interface ItemInventarioCreate {
-  patrimonio_id: number;
-  observacoes?: string | null;
-  situacao?: SituacaoItem;
-}
-
-/**
- * Payload para adicionar múltiplos itens de uma vez
- */
-export interface ItemInventarioBulkCreate {
-  patrimonio_ids: number[];
 }
 
 /**

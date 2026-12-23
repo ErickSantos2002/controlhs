@@ -1,13 +1,6 @@
 import type { Patrimonio } from '../types/patrimonios.types';
 import { lerIdDoBem } from './conferencia';
-import {
-  ehData,
-  ehId,
-  escreverNoEndereco,
-  lerDoEndereco,
-  normalizar,
-  type Validos,
-} from './filtros';
+import { ehData, ehId, normalizar, type Validos } from './filtros';
 
 /** Regras da lista de patrimônios: filtro, ordem e totais. Sem React. */
 
@@ -63,14 +56,6 @@ export const VALIDOS_BENS: Validos<FiltrosDeBens> = {
 /** O usuário comum não troca o responsável, nem pelo endereço. */
 export const travadosPara = (role: string): 'responsavel'[] =>
   cuidaDeTodos(role) ? [] : ['responsavel'];
-
-/** Lê os filtros do endereço. O que falta ou não faz sentido fica no padrão. */
-export const lerFiltros = (endereco: URLSearchParams, pessoa: Pessoa): FiltrosDeBens =>
-  lerDoEndereco(endereco, filtrosPadrao(pessoa), VALIDOS_BENS, travadosPara(pessoa.role));
-
-/** Escreve no endereço só o que difere do padrão do perfil. */
-export const escreverFiltros = (filtros: FiltrosDeBens, pessoa: Pessoa): URLSearchParams =>
-  escreverNoEndereco(filtros, filtrosPadrao(pessoa));
 
 const isoLocal = (d: Date) =>
   [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
